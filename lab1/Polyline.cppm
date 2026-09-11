@@ -1,8 +1,9 @@
 export module Polyline;
 import std;
 import Point;
+import Random;
 
-template<typename T>
+export template<typename T>
 class Polyline
 {
     Point<T> *_points;
@@ -17,7 +18,7 @@ public:
         _points = new Point<T>[amount];
         for (std::size_t i = 0; i < amount; i++)
         {
-            _points[i] = {0,0};
+            _points[i] = {random_value<T>(-1000000,1000000), random_value<T>(-1000000, 1000000)};
         }
         _amount = amount;
     }
@@ -25,7 +26,7 @@ public:
         _points = new Point<T>[amount];
         for (std::size_t i = 0; i < amount; i++)
         {
-            _points[i] = {x,y};
+            _points[i] = {random_value(-x, x),random_value(-y, y)};
         }
         _amount = amount;
     }
