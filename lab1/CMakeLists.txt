@@ -8,6 +8,7 @@ target_sources(lab1
 		main.cpp
 	PUBLIC
 	FILE_SET "modules" TYPE CXX_MODULES FILES
+		Lenght.cppm
 		Random.cppm
 		Point.cppm
 		Polyline.cppm
