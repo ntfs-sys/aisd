@@ -21,7 +21,14 @@ public:
     }
 
     // по точкам
-    Polyline(Point<T> *points, std::size_t amount):  _points(points), _amount(amount) {}
+    Polyline(Point<T> *points, std::size_t amount):  
+    _amount(amount) {
+        _points = new Point<T>[amount];
+        for (std::size_t i = 0; i < amount; i++)
+        {
+            _points[i] = {points[i].x, points[i].y};
+        }
+    }
 
     // по границам области и количеству точек
     Polyline(T x, T y, std::size_t amount) : _amount(amount) {
@@ -33,11 +40,17 @@ public:
     }
 
     // по количеству точек
-    Polyline(std::size_t amount) : Polyline(99999999,99999999,amount) {}
+    Polyline(std::size_t amount) : 
+    Polyline(99999999,99999999,amount) {}
 
     // операторы
     template<typename Self>
     auto&& operator[](this Self&& self, std::size_t index) {
+        if (index > self.get_amount())
+        {
+            throw std::out_of_range("Out of range");
+        }
+        
     	return std::forward<Self>(self)._points[index];
     }
 
@@ -61,7 +74,8 @@ public:
     }
 
     // конструктор  перемещения
-    Polyline (Polyline<T>&& mv) noexcept : _points(mv._points), _amount(mv.get_amount()){
+    Polyline (Polyline<T>&& mv) noexcept : 
+    _points(mv._points), _amount(mv.get_amount()){
         mv._points = nullptr;
         mv._amount = 0;
     }
@@ -98,10 +112,14 @@ Polyline<T> operator+(const Polyline<T> & pol1, const Polyline<T> & pol2) {
     {
         points[i+f] = pol2[i];
     }
-    return {points, f+s};
+    Polyline<T> result(points, f+s);
+    delete[] points;
+    return result;
 }
 
-//кривая+точка(я такой умничка, что придумал такую замену кода, тем более юзать свойчтва структуры, вообще гений)
+//кривая+точка
+//(я такой умничка, что придумал такую замену кода, 
+//тем более юзать свойчтва структуры, вообще гений)
 export template<typename T>
 Polyline<T> operator+(const Polyline<T> & pol, const Point<T>& pint) {
     return pol + Polyline<T>{pint.x, pint.y};
@@ -114,24 +132,12 @@ Polyline<T> operator+(const Point<T>& pint, const Polyline<T> & pol) {
 }
 
 export template<typename T>
-double lenght(Polyline<T> pol){
+double length(Polyline<T> pol){
     double result = 0;
-    for (std::size_t i = 0; i < pol.get_amount() - 1; i++)
+    for (std::size_t i = 0; i + 1 < pol.get_amount(); i++)
     {
         T dx = pol[i].x - pol[i+1].x;
         T dy = pol[i].y - pol[i+1].y;
-        result += std::hypot(std::abs(dx), std::abs(dy));
-    }
-    return result;
-}
-
-export template<typename T>
-double lenght(Polyline<std::complex<T>> pol){
-    double result = 0;
-    for (std::size_t i = 0; i < pol.get_amount() - 1; i++)
-    {
-        auto dx = pol[i].x - pol[i+1].x;
-        auto dy = pol[i].y - pol[i+1].y;
         result += std::hypot(std::abs(dx), std::abs(dy));
     }
     return result;
