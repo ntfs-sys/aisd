@@ -112,3 +112,27 @@ export template<typename T>
 Polyline<T> operator+(const Point<T>& pint, const Polyline<T> & pol) {
     return Polyline<T>(pint.x, pint.y) + pol;
 }
+
+export template<typename T>
+double lenght(Polyline<T> pol){
+    double result = 0;
+    for (std::size_t i = 0; i < pol.get_amount() - 1; i++)
+    {
+        T dx = pol[i].x - pol[i+1].x;
+        T dy = pol[i].y - pol[i+1].y;
+        result += std::hypot(std::abs(dx), std::abs(dy));
+    }
+    return result;
+}
+
+export template<typename T>
+double lenght(Polyline<std::complex<T>> pol){
+    double result = 0;
+    for (std::size_t i = 0; i < pol.get_amount() - 1; i++)
+    {
+        auto dx = pol[i].x - pol[i+1].x;
+        auto dy = pol[i].y - pol[i+1].y;
+        result += std::hypot(std::abs(dx), std::abs(dy));
+    }
+    return result;
+}
