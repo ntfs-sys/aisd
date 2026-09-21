@@ -3,6 +3,8 @@ import std;
 import Point;
 import Random;
 
+
+
 export template<typename T>
 class Polyline
 {
@@ -46,7 +48,7 @@ public:
     // операторы
     template<typename Self>
     auto&& operator[](this Self&& self, std::size_t index) {
-        if (index > self.get_amount())
+        if (index >= self.get_amount())
         {
             throw std::out_of_range("Out of range");
         }
@@ -131,6 +133,8 @@ Polyline<T> operator+(const Point<T>& pint, const Polyline<T> & pol) {
     return Polyline<T>(pint.x, pint.y) + pol;
 }
 
+
+
 export template<typename T>
 double length(Polyline<T> pol){
     double result = 0;
@@ -141,4 +145,36 @@ double length(Polyline<T> pol){
         result += std::hypot(std::abs(dx), std::abs(dy));
     }
     return result;
+}
+
+export template<typename T>
+bool operator==(const Polyline<T>& pol1, const Polyline<T>& pol2){
+    std::size_t amount = pol1.get_amount();
+    if (amount != pol2.get_amount())
+    {
+        throw std::invalid_argument("Different sized polylines");
+    }
+    for (std::size_t i = 0; i < amount; i++)
+    {
+        if (pol1[i] != pol2[i])
+        {
+            return false;
+        } 
+    }  
+    return true;
+}
+
+
+export template<typename T>
+bool operator!=(const Polyline<T>& pol1, const Polyline<T>& pol2){
+    return !(pol1 == pol2);
+}
+
+export template<typename T>
+std::ostream& operator<<(std::ostream& os, const Polyline<T>& pol){
+    for (std::size_t i = 0; i < pol.get_amount(); i++)
+    {
+        os << i << " : " << pol[i] << "; ";
+    }
+    return os;
 }
