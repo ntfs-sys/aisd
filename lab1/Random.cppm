@@ -9,7 +9,7 @@ template <typename R> struct is_complex<std::complex<R>> : std::true_type {};
 template <typename T>
 inline constexpr bool is_complex_v = is_complex<T>::value;
 
-} // namespace detail
+}
 
 export template<typename T>
 T random_value(T min, T max) {

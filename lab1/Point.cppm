@@ -1,7 +1,7 @@
 export module Point;
 import std;
 
-static constexpr double eps = 1e-9;
+double eps = 1e-9;
 
 export template<typename T>
 struct Point
@@ -13,10 +13,6 @@ struct Point
 
 export template<typename T>
 bool almost_equal(T one, T two){
-    if constexpr (std::is_integral_v<T>)
-    {
-        return one==two;
-    }
     return std::abs(one - two) < eps;
 }
 

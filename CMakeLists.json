@@ -28,8 +28,10 @@
     },
     {
       "name": "gcc",
-      "cacheVariables": { "CMAKE_CXX_COMPILER": "g++" },
-      "CMAKE_CXX_FLAGS": "-Wall -Wconversion -Wextra -Wpedantic",
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "g++",
+        "CMAKE_CXX_FLAGS": "-Wall -Wconversion -Wextra -Wpedantic"
+      },
       "hidden": true
     },
     {
@@ -40,7 +42,6 @@
     {
       "name": "gcc-debug",
       "inherits": [ "ninja", "gcc", "debug" ],
-      "CMAKE_CXX_FLAGS": "-Wall -Wconversion -Wextra -Wpedantic",
       "condition": {
         "type": "equals",
         "lhs": "${hostSystemName}",

@@ -56,6 +56,7 @@ public:
     	return std::forward<Self>(self)._points[index];
     }
 
+
     // правило 5
     // оператор копирования
     Polyline& operator=(const Polyline& cp){
