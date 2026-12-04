@@ -8,5 +8,6 @@ target_sources(lab2
 		main.cpp
 	PUBLIC
 	FILE_SET "modules" TYPE CXX_MODULES FILES
-
+	LinkedList.cppm
+	Node.cppm
 )
