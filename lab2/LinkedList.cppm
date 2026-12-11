@@ -16,14 +16,14 @@ public:
         for (std::size_t i = 0; i < count; ++i) {
             if constexpr (std::integral<T> && !std::same_as<T, bool>) {
                 std::uniform_int_distribution<long long> dist(
-                    static_cast<long long>(min_value),
-                    static_cast<long long>(max_value)
+                    min_value,
+                    max_value
                 );
                 push_tail(static_cast<T>(dist(generator)));
             } else if constexpr (std::floating_point<T>) {
                 std::uniform_real_distribution<double> dist(
-                    static_cast<double>(min_value),
-                    static_cast<double>(max_value)
+                    min_value,
+                    max_value
                 );
                 push_tail(static_cast<T>(dist(generator)));
             } else {
@@ -99,21 +99,20 @@ public:
             push_head(copy);
             return;
         }
+
+        const std::size_t count = other.size_;
+        T* buffer = new T[count];
         const Node<T>* current = other.head_;
-        for (std::size_t i = 0; i < other.size_; ++i) {
-            push_tail_before_insert(current->value);
+        for (std::size_t i = 0; i < count; ++i) {
+            buffer[i] = current->value;
             current = current->next;
         }
-        // Переносим скопированные элементы в начало в исходном порядке
-        LinkedList temp;
-        current = other.head_;
-        for (std::size_t i = 0; i < other.size_; ++i) {
-            temp.push_tail(current->value);
-            current = current->next;
+
+        for (std::size_t i = count; i > 0; --i) {
+            push_head(buffer[i - 1]);
         }
-        for (std::size_t i = temp.size_; i > 0; --i) {
-            push_head(temp[static_cast<long long>(i - 1)]);
-        }
+
+        delete[] buffer;
     }
 
     void push_tail(const LinkedList& other) {

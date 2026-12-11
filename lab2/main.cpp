@@ -1,7 +1,6 @@
 import LinkedList;
 import std;
 
-
 int sum_of_digit_squares(int number) {
     int sum = 0;
     while (number > 0) {
@@ -37,21 +36,27 @@ LinkedList<int> build_range_list(int limit) {
     return list;
 }
 
-void print_unhappy_numbers(const LinkedList<int>& numbers) {
-    bool first = true;
-    for (std::size_t i = 0; i < numbers.size(); ++i) {
-        const int value = numbers[static_cast<long long>(i)];
+LinkedList<int> filter_unhappy_numbers(const LinkedList<int>& source) {
+    LinkedList<int> unhappy_list;
+    for (std::size_t i = 0; i < source.size(); ++i) {
+        const int value = source[static_cast<long long>(i)];
         if (!is_happy_number(value)) {
-            if (!first) {
-                std::cout << ' ';
-            }
-            std::cout << value;
-            first = false;
+            unhappy_list.push_tail(value);
         }
     }
-    std::cout << '\n';
+    return unhappy_list;
 }
 
+LinkedList<int> extract_happy_numbers(const LinkedList<int>& source) {
+    LinkedList<int> happy_list;
+    for (std::size_t i = 0; i < source.size(); ++i) {
+        const int value = source[static_cast<long long>(i)];
+        if (is_happy_number(value)) {
+            happy_list.push_tail(value);
+        }
+    }
+    return happy_list;
+}
 
 int main() {
     try {
@@ -62,8 +67,12 @@ int main() {
         }
 
         const LinkedList<int> ordered_numbers = build_range_list(n);
-        std::cout << "Unhappy numbers in [1; " << n << "]: ";
-        print_unhappy_numbers(ordered_numbers);
+        const LinkedList<int> happy_numbers = extract_happy_numbers(ordered_numbers);
+        const LinkedList<int> unhappy_numbers = filter_unhappy_numbers(ordered_numbers);
+
+        std::cout << "Ordered list [1; " << n << "]: " << ordered_numbers << '\n';
+        std::cout << "Happy numbers: " << happy_numbers << '\n';
+        std::cout << "Unhappy numbers: " << unhappy_numbers << '\n';
     } catch (const std::exception& ex) {
         std::cout << "Error: " << ex.what() << '\n';
         return 1;
