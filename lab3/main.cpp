@@ -6,8 +6,6 @@ struct Stats {
     std::size_t copies = 0;
 };
 
-namespace {
-
 void swap_vals(int& a, int& b, std::size_t& copies) {
     std::swap(a, b);
     copies += 3;
@@ -25,7 +23,6 @@ Stats bubble_sort(std::vector<int>& data) {
     list.copy_to(data, st.copies);
     return st;
 }
-
 
 Stats shaker_sort(std::vector<int>& data) {
     Stats st;
@@ -103,8 +100,6 @@ std::vector<int> make_random(std::size_t n, std::mt19937& rng) {
     return arr;
 }
 
-} // namespace
-
 int main() {
     const std::vector<std::size_t> sizes = {1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000, 25000, 50000};
     constexpr unsigned seed = 20261203U;
@@ -112,48 +107,78 @@ int main() {
 
     std::cout << "algorithm,case,n,avg_comparisons,avg_copies\n";
 
-    struct SortInfo {
-        std::string name;
-        Stats (*func)(std::vector<int>&);
-    };
+    for (std::size_t n : sizes) {
+        std::mt19937 rng(seed + static_cast<unsigned>(n));
 
-    const std::vector<SortInfo> sorts = {
-        {"bubble", bubble_sort},
-        {"shaker", shaker_sort},
-        {"quick", quick_sort}
-    };
+        // 1. Генерируем одинаковые исходные наборы для текущего n
+        std::vector<std::vector<int>> random_samples;
+        random_samples.reserve(trials);
+        for (std::size_t t = 0; t < trials; ++t) {
+            random_samples.push_back(make_random(n, rng));
+        }
+        const auto base_sorted = make_sorted(n);
+        const auto base_reversed = make_reversed(n);
 
-    for (const auto& [name, sort_func] : sorts) {
-        for (std::size_t n : sizes) {
-            std::mt19937 rng(seed + static_cast<unsigned>(n));
-
-            // Random case (averaged)
+        // 2. Bubble sort (передаём копии исходных наборов)
+        {
             long double sum_cmp = 0, sum_cpy = 0;
-            for (std::size_t t = 0; t < trials; ++t) {
-                auto sample = make_random(n, rng);
-                auto st = sort_func(sample);
+            for (const auto& base : random_samples) {
+                auto sample = base;
+                auto st = bubble_sort(sample);
                 sum_cmp += st.comparisons;
                 sum_cpy += st.copies;
             }
-            std::cout << name << ",random," << n << ","
-                      << (sum_cmp / trials) << "," << (sum_cpy / trials) << "\n";
+            std::cout << "bubble,random," << n << "," << (sum_cmp / trials) << "," << (sum_cpy / trials) << "\n";
 
-            // Sorted case
-            {
-                auto sample = make_sorted(n);
-                auto st = sort_func(sample);
-                std::cout << name << ",sorted," << n << ","
-                          << st.comparisons << "," << st.copies << "\n";
-            }
+            auto s_sorted = base_sorted;
+            auto st_sorted = bubble_sort(s_sorted);
+            std::cout << "bubble,sorted," << n << "," << st_sorted.comparisons << "," << st_sorted.copies << "\n";
 
-            // Reversed case
-            {
-                auto sample = make_reversed(n);
-                auto st = sort_func(sample);
-                std::cout << name << ",reversed," << n << ","
-                          << st.comparisons << "," << st.copies << "\n";
+            auto s_rev = base_reversed;
+            auto st_rev = bubble_sort(s_rev);
+            std::cout << "bubble,reversed," << n << "," << st_rev.comparisons << "," << st_rev.copies << "\n";
+        }
+
+        // 3. Shaker sort (на тех же самых исходных наборах)
+        {
+            long double sum_cmp = 0, sum_cpy = 0;
+            for (const auto& base : random_samples) {
+                auto sample = base;
+                auto st = shaker_sort(sample);
+                sum_cmp += st.comparisons;
+                sum_cpy += st.copies;
             }
+            std::cout << "shaker,random," << n << "," << (sum_cmp / trials) << "," << (sum_cpy / trials) << "\n";
+
+            auto s_sorted = base_sorted;
+            auto st_sorted = shaker_sort(s_sorted);
+            std::cout << "shaker,sorted," << n << "," << st_sorted.comparisons << "," << st_sorted.copies << "\n";
+
+            auto s_rev = base_reversed;
+            auto st_rev = shaker_sort(s_rev);
+            std::cout << "shaker,reversed," << n << "," << st_rev.comparisons << "," << st_rev.copies << "\n";
+        }
+
+        // 4. Quick sort (на тех же самых исходных наборах)
+        {
+            long double sum_cmp = 0, sum_cpy = 0;
+            for (const auto& base : random_samples) {
+                auto sample = base;
+                auto st = quick_sort(sample);
+                sum_cmp += st.comparisons;
+                sum_cpy += st.copies;
+            }
+            std::cout << "quick,random," << n << "," << (sum_cmp / trials) << "," << (sum_cpy / trials) << "\n";
+
+            auto s_sorted = base_sorted;
+            auto st_sorted = quick_sort(s_sorted);
+            std::cout << "quick,sorted," << n << "," << st_sorted.comparisons << "," << st_sorted.copies << "\n";
+
+            auto s_rev = base_reversed;
+            auto st_rev = quick_sort(s_rev);
+            std::cout << "quick,reversed," << n << "," << st_rev.comparisons << "," << st_rev.copies << "\n";
         }
     }
+
     return 0;
 }
