@@ -1,0 +1,3129 @@
+# dump_tree.sh — 2026-12-18T04:00:25+04:00
+# WARNING: в дамп попадут все текстовые файлы, включая .env и т.п.
+
+# TREE
+
+├── .cache
+│   └── clangd
+│       └── index
+├── .clangd
+├── CMakeLists.json
+├── CMakeLists.txt
+├── .gitignore
+├── lab1
+│   ├── CMakeLists.txt
+│   ├── main.cpp
+│   ├── Point.cppm
+│   ├── Polyline.cppm
+│   ├── Random.cppm
+│   └── README.md
+├── lab2
+│   ├── CMakeLists.txt
+│   ├── LinkedList.cppm
+│   ├── main.cpp
+│   ├── Node.cppm
+│   └── README.md
+├── lab3
+│   ├── CMakeLists.txt
+│   ├── graph_drawer.py
+│   ├── LinkedList.cppm
+│   ├── main.cpp
+│   ├── Node.cppm
+│   ├── plots
+│   └── result.csv
+├── practice1
+│   ├── CMakeLists.txt
+│   └── main.cpp
+└── project_dump.txt
+
+
+===== FILE: .clangd =====
+Diagnostics:
+  Suppress: module_not_found
+
+
+===== FILE: .git/COMMIT_EDITMSG =====
+тлт
+
+
+===== FILE: .git/FETCH_HEAD =====
+0ee4558b3c5ceabd15dc6100ed3e7d6c41064a1f		branch 'main' of github.com:ntfs-sys/aisd
+
+
+===== FILE: .git/HEAD =====
+ref: refs/heads/main
+
+
+===== FILE: .git/ORIG_HEAD =====
+1e29fe654c686c4276f6be039e38cdc7420ec8f3
+
+
+===== FILE: .git/config =====
+[core]
+	repositoryformatversion = 0
+	filemode = true
+	bare = false
+	logallrefupdates = true
+[remote "origin"]
+	url = https://github.com/ntfs-sys/aisd.git
+	fetch = +refs/heads/*:refs/remotes/origin/*
+[branch "main"]
+	remote = origin
+	merge = refs/heads/main
+
+
+===== FILE: .git/description =====
+Unnamed repository; edit this file 'description' to name the repository.
+
+
+===== FILE: .git/hooks/applypatch-msg.sample =====
+#!/bin/sh
+#
+# An example hook script to check the commit log message taken by
+# applypatch from an e-mail message.
+#
+# The hook should exit with non-zero status after issuing an
+# appropriate message if it wants to stop the commit.  The hook is
+# allowed to edit the commit message file.
+#
+# To enable this hook, rename this file to "applypatch-msg".
+
+. git-sh-setup
+commitmsg="$(git rev-parse --git-path hooks/commit-msg)"
+test -x "$commitmsg" && exec "$commitmsg" ${1+"$@"}
+:
+
+
+===== FILE: .git/hooks/commit-msg.sample =====
+#!/bin/sh
+#
+# An example hook script to check the commit log message.
+# Called by "git commit" with one argument, the name of the file
+# that has the commit message.  The hook should exit with non-zero
+# status after issuing an appropriate message if it wants to stop the
+# commit.  The hook is allowed to edit the commit message file.
+#
+# To enable this hook, rename this file to "commit-msg".
+
+# Uncomment the below to add a Signed-off-by line to the message.
+# Doing this in a hook is a bad idea in general, but the prepare-commit-msg
+# hook is more suited to it.
+#
+# SOB=$(git var GIT_AUTHOR_IDENT | sed -n 's/^\(.*>\).*$/Signed-off-by: \1/p')
+# grep -qs "^$SOB" "$1" || echo "$SOB" >> "$1"
+
+# This example catches duplicate Signed-off-by lines and messages that
+# would confuse 'git am'.
+
+ret=0
+
+test "" = "$(grep '^Signed-off-by: ' "$1" |
+	 sort | uniq -c | sed -e '/^[ 	]*1[ 	]/d')" || {
+	echo >&2 Duplicate Signed-off-by lines.
+	ret=1
+}
+
+comment_re="$(
+	{
+		git config --get-regexp "^core\.comment(char|string)\$" ||
+			echo '#'
+	} | sed -n -e '
+		${
+			s/^[^ ]* //
+			s|[][*./\]|\\&|g
+			s/^auto$/[#;@!$%^&|:]/
+			p
+		}'
+)"
+scissors_line="^${comment_re} -\{8,\} >8 -\{8,\}\$"
+comment_line="^${comment_re}.*"
+blank_line='^[ 	]*$'
+# Disallow lines starting with "diff -" or "Index: " in the body of the
+# message. Stop looking if we see a scissors line.
+line="$(sed -n -e "
+	# Skip comments and blank lines at the start of the file.
+	/${scissors_line}/q
+	/${comment_line}/d
+	/${blank_line}/d
+	# The first paragraph will become the subject header so
+	# does not need to be checked.
+	: subject
+	n
+	/${scissors_line}/q
+	/${blank_line}/!b subject
+	# Check the body of the message for problematic
+	# prefixes.
+	: body
+	n
+	/${scissors_line}/q
+	/${comment_line}/b body
+	/^diff -/{p;q;}
+	/^Index: /{p;q;}
+	b body
+	" "$1")"
+if test -n "$line"
+then
+	echo >&2 "Message contains a diff that will confuse 'git am'."
+	echo >&2 "To fix this indent the diff."
+	ret=1
+fi
+
+exit $ret
+
+
+===== FILE: .git/hooks/fsmonitor-watchman.sample =====
+#!/usr/bin/perl
+
+use strict;
+use warnings;
+use IPC::Open2;
+
+# An example hook script to integrate Watchman
+# (https://facebook.github.io/watchman/) with git to speed up detecting
+# new and modified files.
+#
+# The hook is passed a version (currently 2) and last update token
+# formatted as a string and outputs to stdout a new update token and
+# all files that have been modified since the update token. Paths must
+# be relative to the root of the working tree and separated by a single NUL.
+#
+# To enable this hook, rename this file to "query-watchman" and set
+# 'git config core.fsmonitor .git/hooks/query-watchman'
+#
+my ($version, $last_update_token) = @ARGV;
+
+# Uncomment for debugging
+# print STDERR "$0 $version $last_update_token\n";
+
+# Check the hook interface version
+if ($version ne 2) {
+	die "Unsupported query-fsmonitor hook version '$version'.\n" .
+	    "Falling back to scanning...\n";
+}
+
+my $git_work_tree = get_working_dir();
+
+my $json_pkg;
+eval {
+	require JSON::XS;
+	$json_pkg = "JSON::XS";
+	1;
+} or do {
+	require JSON::PP;
+	$json_pkg = "JSON::PP";
+};
+
+launch_watchman();
+
+sub launch_watchman {
+	my $o = watchman_query();
+	if (is_work_tree_watched($o)) {
+		output_result($o->{clock}, @{$o->{files}});
+	}
+}
+
+sub output_result {
+	my ($clockid, @files) = @_;
+
+	# Uncomment for debugging watchman output
+	# open (my $fh, ">", ".git/watchman-output.out");
+	# binmode $fh, ":utf8";
+	# print $fh "$clockid\n@files\n";
+	# close $fh;
+
+	binmode STDOUT, ":utf8";
+	print $clockid;
+	print "\0";
+	local $, = "\0";
+	print @files;
+}
+
+sub watchman_clock {
+	my $response = qx/watchman clock "$git_work_tree"/;
+	die "Failed to get clock id on '$git_work_tree'.\n" .
+		"Falling back to scanning...\n" if $? != 0;
+
+	return $json_pkg->new->utf8->decode($response);
+}
+
+sub watchman_query {
+	my $pid = open2(\*CHLD_OUT, \*CHLD_IN, 'watchman -j --no-pretty')
+	or die "open2() failed: $!\n" .
+	"Falling back to scanning...\n";
+
+	# In the query expression below we're asking for names of files that
+	# changed since $last_update_token but not from the .git folder.
+	#
+	# To accomplish this, we're using the "since" generator to use the
+	# recency index to select candidate nodes and "fields" to limit the
+	# output to file names only. Then we're using the "expression" term to
+	# further constrain the results.
+	my $last_update_line = "";
+	if (substr($last_update_token, 0, 1) eq "c") {
+		$last_update_token = "\"$last_update_token\"";
+		$last_update_line = qq[\n"since": $last_update_token,];
+	}
+	my $query = <<"	END";
+		["query", "$git_work_tree", {$last_update_line
+			"fields": ["name"],
+			"expression": ["not", ["dirname", ".git"]]
+		}]
+	END
+
+	# Uncomment for debugging the watchman query
+	# open (my $fh, ">", ".git/watchman-query.json");
+	# print $fh $query;
+	# close $fh;
+
+	print CHLD_IN $query;
+	close CHLD_IN;
+	my $response = do {local $/; <CHLD_OUT>};
+
+	# Uncomment for debugging the watch response
+	# open ($fh, ">", ".git/watchman-response.json");
+	# print $fh $response;
+	# close $fh;
+
+	die "Watchman: command returned no output.\n" .
+	"Falling back to scanning...\n" if $response eq "";
+	die "Watchman: command returned invalid output: $response\n" .
+	"Falling back to scanning...\n" unless $response =~ /^\{/;
+
+	return $json_pkg->new->utf8->decode($response);
+}
+
+sub is_work_tree_watched {
+	my ($output) = @_;
+	my $error = $output->{error};
+	if ($error and $error =~ m/unable to resolve root .* directory (.*) is not watched/) {
+		my $response = qx/watchman watch "$git_work_tree"/;
+		die "Failed to make watchman watch '$git_work_tree'.\n" .
+		    "Falling back to scanning...\n" if $? != 0;
+		$output = $json_pkg->new->utf8->decode($response);
+		$error = $output->{error};
+		die "Watchman: $error.\n" .
+		"Falling back to scanning...\n" if $error;
+
+		# Uncomment for debugging watchman output
+		# open (my $fh, ">", ".git/watchman-output.out");
+		# close $fh;
+
+		# Watchman will always return all files on the first query so
+		# return the fast "everything is dirty" flag to git and do the
+		# Watchman query just to get it over with now so we won't pay
+		# the cost in git to look up each individual file.
+		my $o = watchman_clock();
+		$error = $o->{error};
+
+		die "Watchman: $error.\n" .
+		"Falling back to scanning...\n" if $error;
+
+		output_result($o->{clock}, ("/"));
+		return 0;
+	}
+
+	die "Watchman: $error.\n" .
+	"Falling back to scanning...\n" if $error;
+
+	return 1;
+}
+
+sub get_working_dir {
+	my $working_dir;
+	if ($^O =~ 'msys' || $^O =~ 'cygwin') {
+		$working_dir = Win32::GetCwd();
+		$working_dir =~ tr/\\/\//;
+	} else {
+		require Cwd;
+		$working_dir = Cwd::cwd();
+	}
+
+	return $working_dir;
+}
+
+
+===== FILE: .git/hooks/post-update.sample =====
+#!/bin/sh
+#
+# An example hook script to prepare a packed repository for use over
+# dumb transports.
+#
+# To enable this hook, rename this file to "post-update".
+
+exec git update-server-info
+
+
+===== FILE: .git/hooks/pre-applypatch.sample =====
+#!/bin/sh
+#
+# An example hook script to verify what is about to be committed
+# by applypatch from an e-mail message.
+#
+# The hook should exit with non-zero status after issuing an
+# appropriate message if it wants to stop the commit.
+#
+# To enable this hook, rename this file to "pre-applypatch".
+
+. git-sh-setup
+precommit="$(git rev-parse --git-path hooks/pre-commit)"
+test -x "$precommit" && exec "$precommit" ${1+"$@"}
+:
+
+
+===== FILE: .git/hooks/pre-commit.sample =====
+#!/bin/sh
+#
+# An example hook script to verify what is about to be committed.
+# Called by "git commit" with no arguments.  The hook should
+# exit with non-zero status after issuing an appropriate message if
+# it wants to stop the commit.
+#
+# To enable this hook, rename this file to "pre-commit".
+
+if git rev-parse --verify HEAD >/dev/null 2>&1
+then
+	against=HEAD
+else
+	# Initial commit: diff against an empty tree object
+	against=$(git hash-object -t tree /dev/null)
+fi
+
+# If you want to allow non-ASCII filenames set this variable to true.
+allownonascii=$(git config --type=bool hooks.allownonascii)
+
+# Redirect output to stderr.
+exec 1>&2
+
+# Cross platform projects tend to avoid non-ASCII filenames; prevent
+# them from being added to the repository. We exploit the fact that the
+# printable range starts at the space character and ends with tilde.
+if [ "$allownonascii" != "true" ] &&
+	# Note that the use of brackets around a tr range is ok here, (it's
+	# even required, for portability to Solaris 10's /usr/bin/tr), since
+	# the square bracket bytes happen to fall in the designated range.
+	test $(git diff-index --cached --name-only --diff-filter=A -z $against |
+	  LC_ALL=C tr -d '[ -~]\0' | wc -c) != 0
+then
+	cat <<\EOF
+Error: Attempt to add a non-ASCII file name.
+
+This can cause problems if you want to work with people on other platforms.
+
+To be portable it is advisable to rename the file.
+
+If you know what you are doing you can disable this check using:
+
+  git config hooks.allownonascii true
+EOF
+	exit 1
+fi
+
+# If there are whitespace errors, print the offending file names and fail.
+exec git diff-index --check --cached $against --
+
+
+===== FILE: .git/hooks/pre-merge-commit.sample =====
+#!/bin/sh
+#
+# An example hook script to verify what is about to be committed.
+# Called by "git merge" with no arguments.  The hook should
+# exit with non-zero status after issuing an appropriate message to
+# stderr if it wants to stop the merge commit.
+#
+# To enable this hook, rename this file to "pre-merge-commit".
+
+. git-sh-setup
+test -x "$GIT_DIR/hooks/pre-commit" &&
+        exec "$GIT_DIR/hooks/pre-commit"
+:
+
+
+===== FILE: .git/hooks/pre-push.sample =====
+#!/bin/sh
+
+# An example hook script to verify what is about to be pushed.  Called by "git
+# push" after it has checked the remote status, but before anything has been
+# pushed.  If this script exits with a non-zero status nothing will be pushed.
+#
+# This hook is called with the following parameters:
+#
+# $1 -- Name of the remote to which the push is being done
+# $2 -- URL to which the push is being done
+#
+# If pushing without using a named remote those arguments will be equal.
+#
+# Information about the commits which are being pushed is supplied as lines to
+# the standard input in the form:
+#
+#   <local ref> <local oid> <remote ref> <remote oid>
+#
+# This sample shows how to prevent push of commits where the log message starts
+# with "WIP" (work in progress).
+
+remote="$1"
+url="$2"
+
+zero=$(git hash-object --stdin </dev/null | tr '[0-9a-f]' '0')
+
+while read local_ref local_oid remote_ref remote_oid
+do
+	if test "$local_oid" = "$zero"
+	then
+		# Handle delete
+		:
+	else
+		if test "$remote_oid" = "$zero"
+		then
+			# New branch, examine all commits
+			range="$local_oid"
+		else
+			# Update to existing branch, examine new commits
+			range="$remote_oid..$local_oid"
+		fi
+
+		# Check for WIP commit
+		commit=$(git rev-list -n 1 --grep '^WIP' "$range")
+		if test -n "$commit"
+		then
+			echo >&2 "Found WIP commit in $local_ref, not pushing"
+			exit 1
+		fi
+	fi
+done
+
+exit 0
+
+
+===== FILE: .git/hooks/pre-rebase.sample =====
+#!/bin/sh
+#
+# Copyright (c) 2006, 2008 Junio C Hamano
+#
+# The "pre-rebase" hook is run just before "git rebase" starts doing
+# its job, and can prevent the command from running by exiting with
+# non-zero status.
+#
+# The hook is called with the following parameters:
+#
+# $1 -- the upstream the series was forked from.
+# $2 -- the branch being rebased (or empty when rebasing the current branch).
+#
+# This sample shows how to prevent topic branches that are already
+# merged to 'next' branch from getting rebased, because allowing it
+# would result in rebasing already published history.
+
+publish=next
+basebranch="$1"
+if test "$#" = 2
+then
+	topic="refs/heads/$2"
+else
+	topic=`git symbolic-ref HEAD` ||
+	exit 0 ;# we do not interrupt rebasing detached HEAD
+fi
+
+case "$topic" in
+refs/heads/??/*)
+	;;
+*)
+	exit 0 ;# we do not interrupt others.
+	;;
+esac
+
+# Now we are dealing with a topic branch being rebased
+# on top of master.  Is it OK to rebase it?
+
+# Does the topic really exist?
+git show-ref -q "$topic" || {
+	echo >&2 "No such branch $topic"
+	exit 1
+}
+
+# Is topic fully merged to master?
+not_in_master=`git rev-list --pretty=oneline ^master "$topic"`
+if test -z "$not_in_master"
+then
+	echo >&2 "$topic is fully merged to master; better remove it."
+	exit 1 ;# we could allow it, but there is no point.
+fi
+
+# Is topic ever merged to next?  If so you should not be rebasing it.
+only_next_1=`git rev-list ^master "^$topic" ${publish} | sort`
+only_next_2=`git rev-list ^master           ${publish} | sort`
+if test "$only_next_1" = "$only_next_2"
+then
+	not_in_topic=`git rev-list "^$topic" master`
+	if test -z "$not_in_topic"
+	then
+		echo >&2 "$topic is already up to date with master"
+		exit 1 ;# we could allow it, but there is no point.
+	else
+		exit 0
+	fi
+else
+	not_in_next=`git rev-list --pretty=oneline ^${publish} "$topic"`
+	/usr/bin/perl -e '
+		my $topic = $ARGV[0];
+		my $msg = "* $topic has commits already merged to public branch:\n";
+		my (%not_in_next) = map {
+			/^([0-9a-f]+) /;
+			($1 => 1);
+		} split(/\n/, $ARGV[1]);
+		for my $elem (map {
+				/^([0-9a-f]+) (.*)$/;
+				[$1 => $2];
+			} split(/\n/, $ARGV[2])) {
+			if (!exists $not_in_next{$elem->[0]}) {
+				if ($msg) {
+					print STDERR $msg;
+					undef $msg;
+				}
+				print STDERR " $elem->[1]\n";
+			}
+		}
+	' "$topic" "$not_in_next" "$not_in_master"
+	exit 1
+fi
+
+<<\DOC_END
+
+This sample hook safeguards topic branches that have been
+published from being rewound.
+
+The workflow assumed here is:
+
+ * Once a topic branch forks from "master", "master" is never
+   merged into it again (either directly or indirectly).
+
+ * Once a topic branch is fully cooked and merged into "master",
+   it is deleted.  If you need to build on top of it to correct
+   earlier mistakes, a new topic branch is created by forking at
+   the tip of the "master".  This is not strictly necessary, but
+   it makes it easier to keep your history simple.
+
+ * Whenever you need to test or publish your changes to topic
+   branches, merge them into "next" branch.
+
+The script, being an example, hardcodes the publish branch name
+to be "next", but it is trivial to make it configurable via
+$GIT_DIR/config mechanism.
+
+With this workflow, you would want to know:
+
+(1) ... if a topic branch has ever been merged to "next".  Young
+    topic branches can have stupid mistakes you would rather
+    clean up before publishing, and things that have not been
+    merged into other branches can be easily rebased without
+    affecting other people.  But once it is published, you would
+    not want to rewind it.
+
+(2) ... if a topic branch has been fully merged to "master".
+    Then you can delete it.  More importantly, you should not
+    build on top of it -- other people may already want to
+    change things related to the topic as patches against your
+    "master", so if you need further changes, it is better to
+    fork the topic (perhaps with the same name) afresh from the
+    tip of "master".
+
+Let's look at this example:
+
+		   o---o---o---o---o---o---o---o---o---o "next"
+		  /       /           /           /
+		 /   a---a---b A     /           /
+		/   /               /           /
+	       /   /   c---c---c---c B         /
+	      /   /   /             \         /
+	     /   /   /   b---b C     \       /
+	    /   /   /   /             \     /
+    ---o---o---o---o---o---o---o---o---o---o---o "master"
+
+
+A, B and C are topic branches.
+
+ * A has one fix since it was merged up to "next".
+
+ * B has finished.  It has been fully merged up to "master" and "next",
+   and is ready to be deleted.
+
+ * C has not merged to "next" at all.
+
+We would want to allow C to be rebased, refuse A, and encourage
+B to be deleted.
+
+To compute (1):
+
+	git rev-list ^master ^topic next
+	git rev-list ^master        next
+
+	if these match, topic has not merged in next at all.
+
+To compute (2):
+
+	git rev-list master..topic
+
+	if this is empty, it is fully merged to "master".
+
+DOC_END
+
+
+===== FILE: .git/hooks/pre-receive.sample =====
+#!/bin/sh
+#
+# An example hook script to make use of push options.
+# The example simply echoes all push options that start with 'echoback='
+# and rejects all pushes when the "reject" push option is used.
+#
+# To enable this hook, rename this file to "pre-receive".
+
+if test -n "$GIT_PUSH_OPTION_COUNT"
+then
+	i=0
+	while test "$i" -lt "$GIT_PUSH_OPTION_COUNT"
+	do
+		eval "value=\$GIT_PUSH_OPTION_$i"
+		case "$value" in
+		echoback=*)
+			echo "echo from the pre-receive-hook: ${value#*=}" >&2
+			;;
+		reject)
+			exit 1
+		esac
+		i=$((i + 1))
+	done
+fi
+
+
+===== FILE: .git/hooks/prepare-commit-msg.sample =====
+#!/bin/sh
+#
+# An example hook script to prepare the commit log message.
+# Called by "git commit" with the name of the file that has the
+# commit message, followed by the description of the commit
+# message's source.  The hook's purpose is to edit the commit
+# message file.  If the hook fails with a non-zero status,
+# the commit is aborted.
+#
+# To enable this hook, rename this file to "prepare-commit-msg".
+
+# This hook includes three examples. The first one removes the
+# "# Please enter the commit message..." help message.
+#
+# The second includes the output of "git diff --name-status -r"
+# into the message, just before the "git status" output.  It is
+# commented because it doesn't cope with --amend or with squashed
+# commits.
+#
+# The third example adds a Signed-off-by line to the message, that can
+# still be edited.  This is rarely a good idea.
+
+COMMIT_MSG_FILE=$1
+COMMIT_SOURCE=$2
+SHA1=$3
+
+/usr/bin/perl -i.bak -ne 'print unless(m/^. Please enter the commit message/..m/^#$/)' "$COMMIT_MSG_FILE"
+
+# case "$COMMIT_SOURCE,$SHA1" in
+#  ,|template,)
+#    /usr/bin/perl -i.bak -pe '
+#       print "\n" . `git diff --cached --name-status -r`
+# 	 if /^#/ && $first++ == 0' "$COMMIT_MSG_FILE" ;;
+#  *) ;;
+# esac
+
+# SOB=$(git var GIT_COMMITTER_IDENT | sed -n 's/^\(.*>\).*$/Signed-off-by: \1/p')
+# git interpret-trailers --in-place --trailer "$SOB" "$COMMIT_MSG_FILE"
+# if test -z "$COMMIT_SOURCE"
+# then
+#   /usr/bin/perl -i.bak -pe 'print "\n" if !$first_line++' "$COMMIT_MSG_FILE"
+# fi
+
+
+===== FILE: .git/hooks/push-to-checkout.sample =====
+#!/bin/sh
+
+# An example hook script to update a checked-out tree on a git push.
+#
+# This hook is invoked by git-receive-pack(1) when it reacts to git
+# push and updates reference(s) in its repository, and when the push
+# tries to update the branch that is currently checked out and the
+# receive.denyCurrentBranch configuration variable is set to
+# updateInstead.
+#
+# By default, such a push is refused if the working tree and the index
+# of the remote repository has any difference from the currently
+# checked out commit; when both the working tree and the index match
+# the current commit, they are updated to match the newly pushed tip
+# of the branch. This hook is to be used to override the default
+# behaviour; however the code below reimplements the default behaviour
+# as a starting point for convenient modification.
+#
+# The hook receives the commit with which the tip of the current
+# branch is going to be updated:
+commit=$1
+
+# It can exit with a non-zero status to refuse the push (when it does
+# so, it must not modify the index or the working tree).
+die () {
+	echo >&2 "$*"
+	exit 1
+}
+
+# Or it can make any necessary changes to the working tree and to the
+# index to bring them to the desired state when the tip of the current
+# branch is updated to the new commit, and exit with a zero status.
+#
+# For example, the hook can simply run git read-tree -u -m HEAD "$1"
+# in order to emulate git fetch that is run in the reverse direction
+# with git push, as the two-tree form of git read-tree -u -m is
+# essentially the same as git switch or git checkout that switches
+# branches while keeping the local changes in the working tree that do
+# not interfere with the difference between the branches.
+
+# The below is a more-or-less exact translation to shell of the C code
+# for the default behaviour for git's push-to-checkout hook defined in
+# the push_to_deploy() function in builtin/receive-pack.c.
+#
+# Note that the hook will be executed from the repository directory,
+# not from the working tree, so if you want to perform operations on
+# the working tree, you will have to adapt your code accordingly, e.g.
+# by adding "cd .." or using relative paths.
+
+if ! git update-index -q --ignore-submodules --refresh
+then
+	die "Up-to-date check failed"
+fi
+
+if ! git diff-files --quiet --ignore-submodules --
+then
+	die "Working directory has unstaged changes"
+fi
+
+# This is a rough translation of:
+#
+#   head_has_history() ? "HEAD" : EMPTY_TREE_SHA1_HEX
+if git cat-file -e HEAD 2>/dev/null
+then
+	head=HEAD
+else
+	head=$(git hash-object -t tree --stdin </dev/null)
+fi
+
+if ! git diff-index --quiet --cached --ignore-submodules $head --
+then
+	die "Working directory has staged changes"
+fi
+
+if ! git read-tree -u -m "$commit"
+then
+	die "Could not update working tree to new HEAD"
+fi
+
+
+===== FILE: .git/hooks/sendemail-validate.sample =====
+#!/bin/sh
+
+# An example hook script to validate a patch (and/or patch series) before
+# sending it via email.
+#
+# The hook should exit with non-zero status after issuing an appropriate
+# message if it wants to prevent the email(s) from being sent.
+#
+# To enable this hook, rename this file to "sendemail-validate".
+#
+# By default, it will only check that the patch(es) can be applied on top of
+# the default upstream branch without conflicts in a secondary worktree. After
+# validation (successful or not) of the last patch of a series, the worktree
+# will be deleted.
+#
+# The following config variables can be set to change the default remote and
+# remote ref that are used to apply the patches against:
+#
+#   sendemail.validateRemote (default: origin)
+#   sendemail.validateRemoteRef (default: HEAD)
+#
+# Replace the TODO placeholders with appropriate checks according to your
+# needs.
+
+validate_cover_letter () {
+	file="$1"
+	# TODO: Replace with appropriate checks (e.g. spell checking).
+	true
+}
+
+validate_patch () {
+	file="$1"
+	# Ensure that the patch applies without conflicts.
+	git am -3 "$file" || return
+	# TODO: Replace with appropriate checks for this patch
+	# (e.g. checkpatch.pl).
+	true
+}
+
+validate_series () {
+	# TODO: Replace with appropriate checks for the whole series
+	# (e.g. quick build, coding style checks, etc.).
+	true
+}
+
+# main -------------------------------------------------------------------------
+
+if test "$GIT_SENDEMAIL_FILE_COUNTER" = 1
+then
+	remote=$(git config --default origin --get sendemail.validateRemote) &&
+	ref=$(git config --default HEAD --get sendemail.validateRemoteRef) &&
+	worktree=$(mktemp --tmpdir -d sendemail-validate.XXXXXXX) &&
+	git worktree add -fd --checkout "$worktree" "refs/remotes/$remote/$ref" &&
+	git config --replace-all sendemail.validateWorktree "$worktree"
+else
+	worktree=$(git config --get sendemail.validateWorktree)
+fi || {
+	echo "sendemail-validate: error: failed to prepare worktree" >&2
+	exit 1
+}
+
+unset GIT_DIR GIT_WORK_TREE
+cd "$worktree" &&
+
+if grep -q "^diff --git " "$1"
+then
+	validate_patch "$1"
+else
+	validate_cover_letter "$1"
+fi &&
+
+if test "$GIT_SENDEMAIL_FILE_COUNTER" = "$GIT_SENDEMAIL_FILE_TOTAL"
+then
+	git config --unset-all sendemail.validateWorktree &&
+	trap 'git worktree remove -ff "$worktree"' EXIT &&
+	validate_series
+fi
+
+
+===== FILE: .git/hooks/update.sample =====
+#!/bin/sh
+#
+# An example hook script to block unannotated tags from entering.
+# Called by "git receive-pack" with arguments: refname sha1-old sha1-new
+#
+# To enable this hook, rename this file to "update".
+#
+# Config
+# ------
+# hooks.allowunannotated
+#   This boolean sets whether unannotated tags will be allowed into the
+#   repository.  By default they won't be.
+# hooks.allowdeletetag
+#   This boolean sets whether deleting tags will be allowed in the
+#   repository.  By default they won't be.
+# hooks.allowmodifytag
+#   This boolean sets whether a tag may be modified after creation. By default
+#   it won't be.
+# hooks.allowdeletebranch
+#   This boolean sets whether deleting branches will be allowed in the
+#   repository.  By default they won't be.
+# hooks.denycreatebranch
+#   This boolean sets whether remotely creating branches will be denied
+#   in the repository.  By default this is allowed.
+#
+
+# --- Command line
+refname="$1"
+oldrev="$2"
+newrev="$3"
+
+# --- Safety check
+if [ -z "$GIT_DIR" ]; then
+	echo "Don't run this script from the command line." >&2
+	echo " (if you want, you could supply GIT_DIR then run" >&2
+	echo "  $0 <ref> <oldrev> <newrev>)" >&2
+	exit 1
+fi
+
+if [ -z "$refname" -o -z "$oldrev" -o -z "$newrev" ]; then
+	echo "usage: $0 <ref> <oldrev> <newrev>" >&2
+	exit 1
+fi
+
+# --- Config
+allowunannotated=$(git config --type=bool hooks.allowunannotated)
+allowdeletebranch=$(git config --type=bool hooks.allowdeletebranch)
+denycreatebranch=$(git config --type=bool hooks.denycreatebranch)
+allowdeletetag=$(git config --type=bool hooks.allowdeletetag)
+allowmodifytag=$(git config --type=bool hooks.allowmodifytag)
+
+# check for no description
+projectdesc=$(sed -e '1q' "$GIT_DIR/description")
+case "$projectdesc" in
+"Unnamed repository"* | "")
+	echo "*** Project description file hasn't been set" >&2
+	exit 1
+	;;
+esac
+
+# --- Check types
+# if $newrev is 0000...0000, it's a commit to delete a ref.
+zero=$(git hash-object --stdin </dev/null | tr '[0-9a-f]' '0')
+if [ "$newrev" = "$zero" ]; then
+	newrev_type=delete
+else
+	newrev_type=$(git cat-file -t $newrev)
+fi
+
+case "$refname","$newrev_type" in
+	refs/tags/*,commit)
+		# un-annotated tag
+		short_refname=${refname##refs/tags/}
+		if [ "$allowunannotated" != "true" ]; then
+			echo "*** The un-annotated tag, $short_refname, is not allowed in this repository" >&2
+			echo "*** Use 'git tag [ -a | -s ]' for tags you want to propagate." >&2
+			exit 1
+		fi
+		;;
+	refs/tags/*,delete)
+		# delete tag
+		if [ "$allowdeletetag" != "true" ]; then
+			echo "*** Deleting a tag is not allowed in this repository" >&2
+			exit 1
+		fi
+		;;
+	refs/tags/*,tag)
+		# annotated tag
+		if [ "$allowmodifytag" != "true" ] && git rev-parse $refname > /dev/null 2>&1
+		then
+			echo "*** Tag '$refname' already exists." >&2
+			echo "*** Modifying a tag is not allowed in this repository." >&2
+			exit 1
+		fi
+		;;
+	refs/heads/*,commit)
+		# branch
+		if [ "$oldrev" = "$zero" -a "$denycreatebranch" = "true" ]; then
+			echo "*** Creating a branch is not allowed in this repository" >&2
+			exit 1
+		fi
+		;;
+	refs/heads/*,delete)
+		# delete branch
+		if [ "$allowdeletebranch" != "true" ]; then
+			echo "*** Deleting a branch is not allowed in this repository" >&2
+			exit 1
+		fi
+		;;
+	refs/remotes/*,commit)
+		# tracking branch
+		;;
+	refs/remotes/*,delete)
+		# delete tracking branch
+		if [ "$allowdeletebranch" != "true" ]; then
+			echo "*** Deleting a tracking branch is not allowed in this repository" >&2
+			exit 1
+		fi
+		;;
+	*)
+		# Anything else (is there anything else?)
+		echo "*** Update hook: unknown type of update to ref $refname of type $newrev_type" >&2
+		exit 1
+		;;
+esac
+
+# --- Finished
+exit 0
+
+
+===== FILE: .git/info/exclude =====
+# git ls-files --others --exclude-from=.git/info/exclude
+# Lines that start with '#' are comments.
+# For a project mostly in C, the following would be a good set of
+# exclude patterns (uncomment them if you want to use them):
+# *.[oa]
+# *~
+
+
+===== FILE: .git/info/refs =====
+2c9e2aa41f419fd0c3dc43dc32c5bb81b6f5d535	refs/heads/master
+
+
+===== FILE: .git/logs/HEAD =====
+0000000000000000000000000000000000000000 7a1f55094d15661aa5a07312d3e2a986fe6eb69c ntfs-sys <ntfs-sys@MDF-XX> 1789063660 +0400	commit (initial): feat(practice1): added classwork with cmake fixes
+7a1f55094d15661aa5a07312d3e2a986fe6eb69c bf709456a9f49d86b2939afd4e05ff9f40a45b71 ntfs-sys <ntfs-sys@MDF-XX> 1789106132 +0400	commit: feat(lab1): added constructors, point struct, need random module
+bf709456a9f49d86b2939afd4e05ff9f40a45b71 7b76b1e7e53e2a179884e1ec427a3a291cca8165 ntfs-sys <ntfs-sys@MDF-XX> 1789132604 +0400	commit: feat(lab1):random generator for all types of numbers
+7b76b1e7e53e2a179884e1ec427a3a291cca8165 bf709456a9f49d86b2939afd4e05ff9f40a45b71 ntfs-sys <ntfs-sys@MDF-XX> 1789132661 +0400	reset: moving to HEAD~1
+bf709456a9f49d86b2939afd4e05ff9f40a45b71 c2ea2a9270b2f67a12d15ce3e3cc9c8f5843a4b2 ntfs-sys <ntfs-sys@MDF-XX> 1789132667 +0400	commit: feat(lab1):random generator for all types of numbers
+c2ea2a9270b2f67a12d15ce3e3cc9c8f5843a4b2 bf709456a9f49d86b2939afd4e05ff9f40a45b71 ntfs-sys <ntfs-sys@MDF-XX> 1789132694 +0400	reset: moving to HEAD~1
+bf709456a9f49d86b2939afd4e05ff9f40a45b71 a6c7f95e1be30883b47b26ee66392c3104c16f53 ntfs-sys <ntfs-sys@MDF-XX> 1789132745 +0400	commit: feat(lab1):random generator for all types of numbers
+a6c7f95e1be30883b47b26ee66392c3104c16f53 bf709456a9f49d86b2939afd4e05ff9f40a45b71 ntfs-sys <ntfs-sys@MDF-XX> 1789132762 +0400	reset: moving to HEAD~1
+bf709456a9f49d86b2939afd4e05ff9f40a45b71 90d3b5fdb736ae33e421d3dd996654d76aa2a3b6 ntfs-sys <ntfs-sys@MDF-XX> 1789132768 +0400	commit: feat(lab1):random generator for all types of numbers
+90d3b5fdb736ae33e421d3dd996654d76aa2a3b6 6c8c0995ed1da2bf69b26ea58a74d2e9c0dde0d8 ntfs-sys <ntfs-sys@MDF-XX> 1789934200 +0400	commit: feat/fix(lab1): fixed random + rule of 5 + DRY ( i swear, no more god commits)
+6c8c0995ed1da2bf69b26ea58a74d2e9c0dde0d8 ae899d1ff41ec363377405e96d123f86d3f9330d ntfs-sys <ntfs-sys@MDF-XX> 1790011206 +0400	commit: feat(lab1): added lenght function
+ae899d1ff41ec363377405e96d123f86d3f9330d 22be21b5bbf515b0037a73e5348538467db61d10 ntfs-sys <ntfs-sys@MDF-XX> 1790017151 +0400	commit: fix(lab1): random + constructor + expectations + concatenation + formating
+22be21b5bbf515b0037a73e5348538467db61d10 2c9e2aa41f419fd0c3dc43dc32c5bb81b6f5d535 ntfs-sys <ntfs-sys@MDF-XX> 1790022420 +0400	commit: feat(lab1): added operators == != <<
+2c9e2aa41f419fd0c3dc43dc32c5bb81b6f5d535 9174c5027c8cb9c54f0e4fc486dc24a8e2e1a0a0 ntfs-sys <rekirill228@gmail.com> 1794733126 +0400	commit: feat:added lab2 dir
+9174c5027c8cb9c54f0e4fc486dc24a8e2e1a0a0 e74280e1607ce6c6b3049d3ec93a2d9a7c481304 ntfs-sys <rekirill228@gmail.com> 1796362933 +0400	commit: ligikyg
+e74280e1607ce6c6b3049d3ec93a2d9a7c481304 0000000000000000000000000000000000000000 ntfs-sys <rekirill228@gmail.com> 1796363473 +0400	Branch: renamed refs/heads/master to refs/heads/main
+0000000000000000000000000000000000000000 e74280e1607ce6c6b3049d3ec93a2d9a7c481304 ntfs-sys <rekirill228@gmail.com> 1796363473 +0400	Branch: renamed refs/heads/master to refs/heads/main
+e74280e1607ce6c6b3049d3ec93a2d9a7c481304 0ee4558b3c5ceabd15dc6100ed3e7d6c41064a1f ntfs-sys <rekirill228@gmail.com> 1796962195 +0400	commit: unvibecoded
+0ee4558b3c5ceabd15dc6100ed3e7d6c41064a1f 1e29fe654c686c4276f6be039e38cdc7420ec8f3 ntfs-sys <rekirill228@gmail.com> 1796963971 +0400	commit: тлт
+
+
+===== FILE: .git/logs/refs/heads/main =====
+0000000000000000000000000000000000000000 7a1f55094d15661aa5a07312d3e2a986fe6eb69c ntfs-sys <ntfs-sys@MDF-XX> 1789063660 +0400	commit (initial): feat(practice1): added classwork with cmake fixes
+7a1f55094d15661aa5a07312d3e2a986fe6eb69c bf709456a9f49d86b2939afd4e05ff9f40a45b71 ntfs-sys <ntfs-sys@MDF-XX> 1789106132 +0400	commit: feat(lab1): added constructors, point struct, need random module
+bf709456a9f49d86b2939afd4e05ff9f40a45b71 7b76b1e7e53e2a179884e1ec427a3a291cca8165 ntfs-sys <ntfs-sys@MDF-XX> 1789132604 +0400	commit: feat(lab1):random generator for all types of numbers
+7b76b1e7e53e2a179884e1ec427a3a291cca8165 bf709456a9f49d86b2939afd4e05ff9f40a45b71 ntfs-sys <ntfs-sys@MDF-XX> 1789132661 +0400	reset: moving to HEAD~1
+bf709456a9f49d86b2939afd4e05ff9f40a45b71 c2ea2a9270b2f67a12d15ce3e3cc9c8f5843a4b2 ntfs-sys <ntfs-sys@MDF-XX> 1789132667 +0400	commit: feat(lab1):random generator for all types of numbers
+c2ea2a9270b2f67a12d15ce3e3cc9c8f5843a4b2 bf709456a9f49d86b2939afd4e05ff9f40a45b71 ntfs-sys <ntfs-sys@MDF-XX> 1789132694 +0400	reset: moving to HEAD~1
+bf709456a9f49d86b2939afd4e05ff9f40a45b71 a6c7f95e1be30883b47b26ee66392c3104c16f53 ntfs-sys <ntfs-sys@MDF-XX> 1789132745 +0400	commit: feat(lab1):random generator for all types of numbers
+a6c7f95e1be30883b47b26ee66392c3104c16f53 bf709456a9f49d86b2939afd4e05ff9f40a45b71 ntfs-sys <ntfs-sys@MDF-XX> 1789132762 +0400	reset: moving to HEAD~1
+bf709456a9f49d86b2939afd4e05ff9f40a45b71 90d3b5fdb736ae33e421d3dd996654d76aa2a3b6 ntfs-sys <ntfs-sys@MDF-XX> 1789132768 +0400	commit: feat(lab1):random generator for all types of numbers
+90d3b5fdb736ae33e421d3dd996654d76aa2a3b6 6c8c0995ed1da2bf69b26ea58a74d2e9c0dde0d8 ntfs-sys <ntfs-sys@MDF-XX> 1789934200 +0400	commit: feat/fix(lab1): fixed random + rule of 5 + DRY ( i swear, no more god commits)
+6c8c0995ed1da2bf69b26ea58a74d2e9c0dde0d8 ae899d1ff41ec363377405e96d123f86d3f9330d ntfs-sys <ntfs-sys@MDF-XX> 1790011206 +0400	commit: feat(lab1): added lenght function
+ae899d1ff41ec363377405e96d123f86d3f9330d 22be21b5bbf515b0037a73e5348538467db61d10 ntfs-sys <ntfs-sys@MDF-XX> 1790017151 +0400	commit: fix(lab1): random + constructor + expectations + concatenation + formating
+22be21b5bbf515b0037a73e5348538467db61d10 2c9e2aa41f419fd0c3dc43dc32c5bb81b6f5d535 ntfs-sys <ntfs-sys@MDF-XX> 1790022420 +0400	commit: feat(lab1): added operators == != <<
+2c9e2aa41f419fd0c3dc43dc32c5bb81b6f5d535 9174c5027c8cb9c54f0e4fc486dc24a8e2e1a0a0 ntfs-sys <rekirill228@gmail.com> 1794733126 +0400	commit: feat:added lab2 dir
+9174c5027c8cb9c54f0e4fc486dc24a8e2e1a0a0 e74280e1607ce6c6b3049d3ec93a2d9a7c481304 ntfs-sys <rekirill228@gmail.com> 1796362933 +0400	commit: ligikyg
+e74280e1607ce6c6b3049d3ec93a2d9a7c481304 e74280e1607ce6c6b3049d3ec93a2d9a7c481304 ntfs-sys <rekirill228@gmail.com> 1796363473 +0400	Branch: renamed refs/heads/master to refs/heads/main
+e74280e1607ce6c6b3049d3ec93a2d9a7c481304 0ee4558b3c5ceabd15dc6100ed3e7d6c41064a1f ntfs-sys <rekirill228@gmail.com> 1796962195 +0400	commit: unvibecoded
+0ee4558b3c5ceabd15dc6100ed3e7d6c41064a1f 1e29fe654c686c4276f6be039e38cdc7420ec8f3 ntfs-sys <rekirill228@gmail.com> 1796963971 +0400	commit: тлт
+
+
+===== FILE: .git/logs/refs/remotes/origin/main =====
+0000000000000000000000000000000000000000 e74280e1607ce6c6b3049d3ec93a2d9a7c481304 ntfs-sys <rekirill228@gmail.com> 1796363478 +0400	update by push
+e74280e1607ce6c6b3049d3ec93a2d9a7c481304 0ee4558b3c5ceabd15dc6100ed3e7d6c41064a1f ntfs-sys <rekirill228@gmail.com> 1796962212 +0400	update by push
+0ee4558b3c5ceabd15dc6100ed3e7d6c41064a1f 1e29fe654c686c4276f6be039e38cdc7420ec8f3 ntfs-sys <rekirill228@gmail.com> 1796963977 +0400	update by push
+
+
+===== FILE: .git/objects/info/packs =====
+P pack-5888c23626b38bd5914cddb8bbcd452617f716ae.pack
+
+
+
+===== FILE: .git/refs/cline/checkpoints/1797000300712_2qjj1/1 =====
+3c3989b5c8005ec9b0250d6e8ad4568b6e9e7dd1
+
+
+===== FILE: .git/refs/cline/checkpoints/1797434906886_x4lg4/1 =====
+42ec51bb7ed16ceb57409cd78574c6b51d950ef8
+
+
+===== FILE: .git/refs/heads/main =====
+1e29fe654c686c4276f6be039e38cdc7420ec8f3
+
+
+===== FILE: .git/refs/remotes/origin/main =====
+1e29fe654c686c4276f6be039e38cdc7420ec8f3
+
+
+===== FILE: .gitignore =====
+.vscode/
+build/
+
+
+===== FILE: CMakeLists.json =====
+{
+  "version": 9,
+  "configurePresets": [
+    {
+      "name": "ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "generator": "Ninja",
+      "hidden": true,
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+
+    },
+    {
+      "name": "vcpkg",
+      "hidden": true,
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
+    },
+    {
+      "name": "debug",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" },
+      "hidden": true
+    },
+    {
+      "name": "release",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" },
+      "hidden": true
+    },
+    {
+      "name": "gcc",
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "g++",
+        "CMAKE_CXX_FLAGS": "-Wall -Wconversion -Wextra -Wpedantic"
+      },
+      "hidden": true
+    },
+    {
+      "name": "clang",
+      "cacheVariables": { "CMAKE_CXX_COMPILER": "clang++" },
+      "hidden": true
+    },
+    {
+      "name": "gcc-debug",
+      "inherits": [ "ninja", "gcc", "debug" ],
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      },
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    },
+    {
+      "name": "gcc-release",
+      "inherits": [ "ninja", "gcc", "release" ],
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
+    },
+    {
+      "name": "gcc-vcpkg-debug",
+      "inherits": [ "ninja", "gcc", "vcpkg", "debug" ],
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
+    },
+    {
+      "name": "gcc-vcpkg-release",
+      "inherits": [ "ninja", "gcc", "vcpkg", "release" ],
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
+    },
+    {
+      "name": "clang-debug",
+      "inherits": [ "ninja", "clang", "debug" ],
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
+    },
+    {
+      "name": "clang-release",
+      "inherits": [ "ninja", "clang", "release" ],
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
+    },
+    {
+      "name": "clang-vcpkg-debug",
+      "inherits": [ "ninja", "clang", "vcpkg", "debug" ],
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
+    },
+    {
+      "name": "clang-vcpkg-release",
+      "inherits": [ "ninja", "clang", "vcpkg", "release" ],
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
+    },
+    {
+      "name": "homebrew-clang",
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CMAKE_CXX_STDLIB_MODULES_JSON": "/opt/homebrew/opt/llvm/lib/c++/libc++.modules.json",
+        "CMAKE_OSX_SYSROOT": "macosx"
+      },
+      "hidden": true
+    },
+    {
+      "name": "homebrew-clang-debug",
+      "inherits": [ "ninja", "homebrew-clang", "debug" ],
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      }
+    },
+    {
+      "name": "homebrew-clang-release",
+      "inherits": [ "ninja", "homebrew-clang", "release" ],
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      }
+    },
+    {
+      "name": "homebrew-clang-vcpkg-debug",
+      "inherits": [ "ninja", "homebrew-clang", "vcpkg", "debug" ],
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      }
+    },
+    {
+      "name": "homebrew-clang-vcpkg-release",
+      "inherits": [ "ninja", "homebrew-clang", "vcpkg", "release" ],
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      }
+    },
+    {
+      "name": "msvc",
+      "cacheVariables": { "CMAKE_CXX_COMPILER": "cl.exe" },
+      "hidden": true
+    },
+    {
+      "name": "msvc-debug",
+      "inherits": [ "ninja", "msvc", "debug" ],
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
+      "name": "msvc-release",
+      "inherits": [ "ninja", "msvc", "release" ],
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
+      "name": "msvc-vcpkg-debug",
+      "inherits": [ "ninja", "msvc", "vcpkg", "debug" ],
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
+      "name": "msvc-vcpkg-release",
+      "inherits": [ "ninja", "msvc", "vcpkg", "release" ],
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "gcc-debug",
+      "displayName": "GCC Debug",
+      "configurePreset": "gcc-debug"
+    },
+    {
+      "name": "gcc-release",
+      "displayName": "GCC Release",
+      "configurePreset": "gcc-release"
+    },
+    {
+      "name": "gcc-vcpkg-debug",
+      "displayName": "GCC Debug (vcpkg)",
+      "configurePreset": "gcc-vcpkg-debug"
+    },
+    {
+      "name": "gcc-vcpkg-release",
+      "displayName": "GCC Release (vcpkg)",
+      "configurePreset": "gcc-vcpkg-release"
+    },
+    {
+      "name": "clang-debug",
+      "displayName": "Clang Debug",
+      "configurePreset": "clang-debug"
+    },
+    {
+      "name": "clang-release",
+      "displayName": "Clang Release",
+      "configurePreset": "clang-release"
+    },
+    {
+      "name": "clang-vcpkg-debug",
+      "displayName": "Clang Debug (vcpkg)",
+      "configurePreset": "clang-vcpkg-debug"
+    },
+    {
+      "name": "clang-vcpkg-release",
+      "displayName": "Clang Release (vcpkg)",
+      "configurePreset": "clang-vcpkg-release"
+    },
+    {
+      "name": "homebrew-clang-debug",
+      "displayName": "Homebrew Clang Debug",
+      "configurePreset": "homebrew-clang-debug"
+    },
+    {
+      "name": "homebrew-clang-release",
+      "displayName": "Homebrew Clang Release",
+      "configurePreset": "homebrew-clang-release"
+    },
+    {
+      "name": "homebrew-clang-vcpkg-debug",
+      "displayName": "Homebrew Clang Debug (vcpkg)",
+      "configurePreset": "homebrew-clang-vcpkg-debug"
+    },
+    {
+      "name": "homebrew-clang-vcpkg-release",
+      "displayName": "Homebrew Clang Release (vcpkg)",
+      "configurePreset": "homebrew-clang-vcpkg-release"
+    },
+    {
+      "name": "msvc-debug",
+      "displayName": "MSVC Debug",
+      "configurePreset": "msvc-debug"
+    },
+    {
+      "name": "msvc-release",
+      "displayName": "MSVC Release",
+      "configurePreset": "msvc-release"
+    },
+    {
+      "name": "msvc-vcpkg-debug",
+      "displayName": "MSVC Debug (vcpkg)",
+      "configurePreset": "msvc-vcpkg-debug"
+    },
+    {
+      "name": "msvc-vcpkg-release",
+      "displayName": "MSVC Release (vcpkg)",
+      "configurePreset": "msvc-vcpkg-release"
+    }
+  ]
+}
+
+===== FILE: CMakeLists.txt =====
+cmake_minimum_required(VERSION 4.2)
+set(CMAKE_CXX_MODULE_STD ON)
+set(CMAKE_EXPERIMENTAL_CXX_IMPORT_STD "f35a9ac6-8463-4d38-8eec-5d6008153e7d")
+set(CMAKE_CXX_STANDARD 23)                                                  
+set(CMAKE_CXX_STANDARD_REQUIRED ON)                                         
+project("AaDS" LANGUAGES CXX)
+add_subdirectory("practice1")
+add_subdirectory("lab1")
+add_subdirectory("lab2")
+add_subdirectory("lab3")
+
+===== FILE: lab1/CMakeLists.txt =====
+
+project(lab1)
+add_executable(lab1)
+target_compile_features(lab1 PUBLIC cxx_std_23)
+
+target_sources(lab1
+	PRIVATE
+		main.cpp
+	PUBLIC
+	FILE_SET "modules" TYPE CXX_MODULES FILES
+		Random.cppm
+		Point.cppm
+		Polyline.cppm
+)
+
+===== FILE: lab1/Point.cppm =====
+export module Point;
+import std;
+
+double eps = 1e-9;
+
+export template<typename T>
+struct Point
+{
+    T x,y;
+
+
+};
+
+export template<typename T>
+bool almost_equal(T one, T two){
+    return std::abs(one - two) < eps;
+}
+
+export template<typename T>
+bool operator==(const Point<T>& pint1, const Point<T>& pint2){
+    if (!almost_equal(pint1.x, pint2.x))
+    {
+        return false;
+    }
+    if (!almost_equal(pint1.y, pint2.y))
+    {
+        return false;
+    }
+    return true;
+}
+
+export template<typename T>
+bool operator!=(const Point<T>& pint1, const Point<T>& pint2){
+    return ! (pint1 == pint2);
+}
+
+export template<typename T>
+std::ostream& operator<<(std::ostream& os, const Point<T>& pint){
+    
+    os << '[' << pint.x << ','<< pint.y << ']';
+    
+    return os;
+}
+
+===== FILE: lab1/Polyline.cppm =====
+export module Polyline;
+import std;
+import Point;
+import Random;
+
+
+
+export template<typename T>
+class Polyline
+{
+    Point<T> *_points = nullptr;
+    std::size_t _amount = 0;
+public:
+    // геттеры
+    const std::size_t get_amount() const { return _amount;}
+
+    // конструкторы задания
+    // по точке
+    Polyline(T x, T y) {
+        _points = new Point<T> [1];
+        _points[0] = {x,y};
+        _amount = 1;
+    }
+
+    // по точкам
+    Polyline(Point<T> *points, std::size_t amount):  
+    _amount(amount) {
+        _points = new Point<T>[amount];
+        for (std::size_t i = 0; i < amount; i++)
+        {
+            _points[i] = {points[i].x, points[i].y};
+        }
+    }
+
+    // по границам области и количеству точек
+    Polyline(T x, T y, std::size_t amount) : _amount(amount) {
+        _points = new Point<T>[amount];
+        for (std::size_t i = 0; i < amount; i++)
+        {
+            _points[i] = {random_value<T>(-x, x),random_value<T>(-y, y)};
+        }
+    }
+
+    // по количеству точек
+    Polyline(std::size_t amount) : 
+    Polyline(99999999,99999999,amount) {}
+
+    // операторы
+    template<typename Self>
+    auto&& operator[](this Self&& self, std::size_t index) {
+        if (index >= self.get_amount())
+        {
+            throw std::out_of_range("Out of range");
+        }
+        
+    	return std::forward<Self>(self)._points[index];
+    }
+
+
+    // правило 5
+    // оператор копирования
+    Polyline& operator=(const Polyline& cp){
+        if (this==&cp) return *this;
+        _amount = cp.get_amount();
+        delete[] _points;
+        _points = new Point<T>[_amount];
+        for (std::size_t i = 0; i < _amount; i++)
+        {
+            _points[i] = cp[i];
+        }
+        return *this;
+    }
+
+    // конструктор копирования
+    Polyline(const Polyline<T>& cp){
+        *this = cp;
+    }
+
+    // конструктор  перемещения
+    Polyline (Polyline<T>&& mv) noexcept : 
+    _points(mv._points), _amount(mv.get_amount()){
+        mv._points = nullptr;
+        mv._amount = 0;
+    }
+
+    // оператор перемещения
+    Polyline& operator=(Polyline<T>&& mv) noexcept{
+        if (this==&mv) return *this;
+        delete[] _points;
+        _points = mv._points;
+        _amount = mv.get_amount();
+        mv._points = nullptr;
+        mv._amount = 0;
+        return *this;
+    }
+
+    // деструктор
+    ~Polyline(){
+        _amount = 0;
+        delete[] _points;
+    }
+};
+
+//конкатенация
+export template<typename T>
+Polyline<T> operator+(const Polyline<T> & pol1, const Polyline<T> & pol2) {
+    std::size_t f = pol1.get_amount();
+    std::size_t s = pol2.get_amount();
+    Point<T> *points = new Point<T>[f + s];
+    for (std::size_t i = 0; i < f; i++)
+    {
+        points[i] = pol1[i];
+    }
+    for (std::size_t i = 0; i < s; i++)
+    {
+        points[i+f] = pol2[i];
+    }
+    Polyline<T> result(points, f+s);
+    delete[] points;
+    return result;
+}
+
+//кривая+точка
+//(я такой умничка, что придумал такую замену кода, 
+//тем более юзать свойчтва структуры, вообще гений)
+export template<typename T>
+Polyline<T> operator+(const Polyline<T> & pol, const Point<T>& pint) {
+    return pol + Polyline<T>{pint.x, pint.y};
+}
+
+//точка+кривая
+export template<typename T>
+Polyline<T> operator+(const Point<T>& pint, const Polyline<T> & pol) {
+    return Polyline<T>(pint.x, pint.y) + pol;
+}
+
+
+
+export template<typename T>
+double length(Polyline<T> pol){
+    double result = 0;
+    for (std::size_t i = 0; i + 1 < pol.get_amount(); i++)
+    {
+        T dx = pol[i].x - pol[i+1].x;
+        T dy = pol[i].y - pol[i+1].y;
+        result += std::hypot(std::abs(dx), std::abs(dy));
+    }
+    return result;
+}
+
+export template<typename T>
+bool operator==(const Polyline<T>& pol1, const Polyline<T>& pol2){
+    std::size_t amount = pol1.get_amount();
+    if (amount != pol2.get_amount())
+    {
+        throw std::invalid_argument("Different sized polylines");
+    }
+    for (std::size_t i = 0; i < amount; i++)
+    {
+        if (pol1[i] != pol2[i])
+        {
+            return false;
+        } 
+    }  
+    return true;
+}
+
+
+export template<typename T>
+bool operator!=(const Polyline<T>& pol1, const Polyline<T>& pol2){
+    return !(pol1 == pol2);
+}
+
+export template<typename T>
+std::ostream& operator<<(std::ostream& os, const Polyline<T>& pol){
+    for (std::size_t i = 0; i < pol.get_amount(); i++)
+    {
+        os << i << " : " << pol[i] << "; ";
+    }
+    return os;
+}
+
+===== FILE: lab1/README.md =====
+# Требования к лабораторной работе №1  
+## Вариант 19
+
+По таблице распределения вариантов:
+
+| №  |     Вариант      | № задачи |
+|----|------------------|----------|
+| 19 | 5. Ломаные линии |     2    |
+
+---
+
+## Организационные вопросы
+
+### Оценка лабораторных работ
+
+Лабораторные работы оцениваются по бинарной шкале — **зачёт / не зачёт**.  
+Для допуска к зачету необходимо выполнить все лабораторные работы.  
+Список минимальных требований к работе представлен ниже.
+
+### Минимальные требования
+
+1. Код должен компилироваться без предупреждений при максимальном уровне предупреждений.  
+   Для компилятора GCC это набор флагов: `-Wall -Wconversion -Wextra -Wpedantic`.  
+   Для компилятора MSVC (Visual Studio) это флаг `/W4`.  
+   Для других компиляторов согласуйте настройки компиляции с преподавателем.
+
+2. Нельзя использовать глобальные переменные (константы допустимы).
+
+3. В коде должен использоваться только полноценный английский язык (транслит запрещен).  
+   Русский язык разрешено использовать только в комментариях.
+
+4. Запрещается комментировать каждую строчку кода.  
+   Допустим один краткий комментарий на блок кода.  
+   Разрешается комментировать одиночную строчку кода, только если она действительно делает что-то неожиданное и хитрое (но помните, хитрый код — плохой код!).
+
+
+---
+
+## Лабораторная работа № 1: Перегрузка операций/шаблоны
+
+Лабораторная работа состоит из 2 частей:
+
+- написания класса согласно варианту;
+- решения одной из практических задач с помощью написанного класса.
+
+Варианты и задачи распределяются преподавателем.
+
+### Общие требования
+
+1. В данной работе вы не должны использовать контейнеры STL кроме `std::string` и `std::complex`.
+
+2. Класс должен быть копируемым и непосредственно управлять выделяемым ресурсом.
+
+3. Класс должен предоставлять операторы сравнения на равенство и неравенство.  
+   Сравнение вещественных чисел должно происходить с определённой точностью, которая задаётся, например, константным статическим полем класса.
+
+4. Класс должен перегружать оператор вывода без использования сишных потоков (см. пункт 6).
+
+5. В случае некорректности аргументов должны кидаться исключения через `stdexcept`.  
+   К некорректным ситуациям относятся обращение по несуществующему индексу, вызов операции сложения для двух векторов разного размера и тому подобное.
+
+6. Весь ввод-вывод должен осуществляться исключительно через `std::cin` и `std::cout`, без использования (явного или неявного) си-шных потоков `stdin` и `stdout`.
+
+7. Разрешено пользоваться генераторами случайных чисел из `<random>`.
+
+8. Продумывать логику так, чтобы наибольшее число операторов/методов использовалось в последующих методах.
+
+9. Решение задач должно быть расположено вне класса.
+
+10. В `main()` должна быть продемонстрирована работоспособность всех операторов и методов на случайно сгенерированном объекте класса.
+
+11. Проверка типов должна выполняться на этапе компиляции, а не во время выполнения программы.  
+    Для различения операций над данными разных типов необходимо использовать шаблоны и перегрузку операторов.  
+    Запрещена проверка и выбор поведения по типу данных во время выполнения (`typeid`, `dynamic_cast`, ветвление по тегу/enum типа и т. п.).
+
+---
+
+## Вариант 5. Ломаные линии
+
+Класс ломаных линий на плоскости с произвольным количеством вершин.
+
+Описать вспомогательную структуру для представления точек (вершин) на плоскости.
+
+Сделать тип координат точек ломаной шаблонным параметром  
+(например, `template<typename T> struct Point {T x, y};`).
+
+Обеспечить работоспособность шаблонного класса как минимум со следующими типами:
+
+- `int`;
+- `float`;
+- `double`;
+- `std::complex<float>`;
+- `std::complex<double>`.
+
+Функция вычисления длины должна возвращать `double` для комплексных типов координат.
+
+Как минимум, предоставить:
+
+- конструктор с параметром: координата точки;
+- конструктор с параметром: количество точек;
+- конструктор с параметрами (создает ломаную из точек, координаты каждой из которых лежат в диапазоне `[m1, m2]`);
+- оператор `[]` для чтения/записи вершины ломаной по её индексу;
+- оператор сложения двух ломаных (конкатенация);
+- оператор сложения ломаной и вершины (добавление вершины в конец ломаной);
+- оператор сложения вершины и ломаной (вставка вершины в начало ломаной);
+- вычисление длины ломаной.
+
+### Задача № 2
+
+Для заданных чисел `a`, `b` и `h` создать ломаную в виде прямоугольной трапеции с основаниями `a` и `b` и высотой `h`.  
+Исходная точка задается пользователем.
+
+===== FILE: lab1/Random.cppm =====
+export module Random;
+import std;
+
+namespace detail {
+
+template <typename> struct is_complex : std::false_type {};
+template <typename R> struct is_complex<std::complex<R>> : std::true_type {};
+
+template <typename T>
+inline constexpr bool is_complex_v = is_complex<T>::value;
+
+}
+
+export template<typename T>
+T random_value(T min, T max) {
+    static std::mt19937_64 gen(std::random_device{}());
+
+    if constexpr (detail::is_complex_v<T>) {
+        using R = typename T::value_type;
+        std::uniform_real_distribution<R> re(min.real(), max.real());
+        std::uniform_real_distribution<R> im(min.imag(), max.imag());
+        return T{ re(gen), im(gen) };
+    } else if constexpr (std::is_integral_v<T>) {
+        return std::uniform_int_distribution<T>(min, max)(gen);
+    } else {
+        return std::uniform_real_distribution<T>(min, max)(gen);
+    }
+}
+
+===== FILE: lab1/main.cpp =====
+import std;
+import Point;
+import Polyline;
+
+template<typename T>
+Polyline<T> trapezoid(const Point<T>& start, T a, T b, T h) {
+    Point<T> pts[5] = {
+        {start.x,     start.y},
+        {start.x,     start.y + h},
+        {start.x + a, start.y + h},
+        {start.x + b, start.y},
+        {start.x,     start.y}
+    };
+    return Polyline<T>(pts, 5);
+}
+
+int main() {
+    using T = double;
+
+    // --- Конструкторы ---
+    Polyline<T> a(10.0, 10.0, 5);              // по границам и количеству
+    std::cout << "a (bounds+amount): " << a << '\n';
+
+    Polyline<T> c(1.0, 1.0);                   // по точке
+    std::cout << "c (single point):  " << c << '\n';
+
+    Point<T> raw[3] = {{0.0, 0.0}, {1.0, 1.0}, {2.0, 0.0}};
+    Polyline<T> d(raw, 3);                     // по точкам
+    std::cout << "d (by points):     " << d << '\n';
+
+    // --- operator[] чтение и запись ---
+    std::cout << "a[0] read: " << a[0] << '\n';
+    a[0] = {42.0, 42.0};
+    std::cout << "a[0] after write: " << a[0] << '\n';
+
+    // --- исключение при неверном индексе ---
+    try {
+        std::cout << a[1000] << '\n';
+    } catch (const std::out_of_range& e) {
+        std::cout << "caught: " << e.what() << '\n';
+    }
+
+    // --- operator+ (конкатенация) ---
+    Polyline<T> ab = a + c;
+    std::cout << "a + c (concat):  " << ab << '\n';
+
+    // --- operator+ (ломаная + точка) ---
+    Polyline<T> ap = a + Point<T>{7.0, 7.0};
+    std::cout << "a + point:       " << ap << '\n';
+
+    // --- operator+ (точка + ломаная) ---
+    Polyline<T> pa = Point<T>{7.0, 7.0} + a;
+    std::cout << "point + a:       " << pa << '\n';
+
+    // --- длина ---
+    std::cout << "length(a) = " << length(a) << '\n';
+    std::cout << "length(d) = " << length(d) << '\n';
+
+    // --- сравнение ---
+    Polyline<T> a_copy(a);
+    std::cout << "a == a_copy: " << (a == a_copy) << '\n';
+    try {
+        std::cout << "a != c: " << (a != c) << '\n';
+    } catch (const std::invalid_argument& e) {
+        std::cout << "caught on compare: " << e.what() << '\n';
+    }
+
+    // --- копирующее присваивание ---
+    Polyline<T> a_assigned(0.0, 0.0);
+    a_assigned = a;
+    std::cout << "copy-assigned: " << a_assigned << '\n';
+
+    // --- перемещение ---
+    Polyline<T> a_moved(std::move(a_copy));
+    std::cout << "moved-from amount: " << a_copy.get_amount() << '\n';
+    std::cout << "moved-to: " << a_moved << '\n';
+
+    // --- complex ---
+    using C = std::complex<double>;
+    Polyline<C> pc(C{1.0, 2.0}, C{3.0, 4.0});
+    Polyline<C> pc2(C{5.0, 6.0}, C{7.0, 8.0});
+    Polyline<C> pcc = pc + pc2;
+    std::cout << "complex concat: " << pcc << '\n';
+    std::cout << "complex length: " << length(pcc) << '\n';
+
+    // --- задача №2 ---
+    Point<T> start{0.0, 0.0};
+    Polyline<T> trapez = trapezoid(start, 5.0, 3.0, 2.0);
+    std::cout << "trapezoid:        " << trapez << '\n';
+    std::cout << "trapezoid length: " << length(trapez) << '\n';
+
+    return 0;
+}
+
+===== FILE: lab2/CMakeLists.txt =====
+
+project(lab2)
+add_executable(lab2)
+target_compile_features(lab2 PUBLIC cxx_std_23)
+
+target_sources(lab2
+	PRIVATE
+		main.cpp
+	PUBLIC
+	FILE_SET "modules" TYPE CXX_MODULES FILES
+	LinkedList.cppm
+	Node.cppm
+)
+
+===== FILE: lab2/LinkedList.cppm =====
+export module LinkedList;
+import Node;
+import std;
+
+export template <typename T>
+class LinkedList {
+public:
+    LinkedList() noexcept : head_(nullptr), tail_(nullptr), size_(0) {}
+
+    LinkedList(std::size_t count, const T& min_value, const T& max_value, unsigned int seed)
+        : LinkedList() {
+        if (min_value > max_value) {
+            throw std::invalid_argument("min_value must not exceed max_value");
+        }
+        std::mt19937 generator(seed);
+        for (std::size_t i = 0; i < count; ++i) {
+            if constexpr (std::integral<T> && !std::same_as<T, bool>) {
+                std::uniform_int_distribution<long long> dist(min_value, max_value);
+                push_tail(static_cast<T>(dist(generator)));
+            } else if constexpr (std::floating_point<T>) {
+                std::uniform_real_distribution<double> dist(min_value, max_value);
+                push_tail(static_cast<T>(dist(generator)));
+            } else {
+                push_tail(min_value);
+            }
+        }
+    }
+
+    LinkedList(const LinkedList& other) : LinkedList() {
+        push_tail(other);
+    }
+
+    LinkedList& operator=(const LinkedList& other) {
+        if (this != &other) {
+            clear();
+            push_tail(other);
+        }
+        return *this;
+    }
+
+    ~LinkedList() {
+        clear();
+    }
+
+    std::size_t size() const noexcept {
+        return size_;
+    }
+
+    bool empty() const noexcept {
+        return size_ == 0;
+    }
+
+    void clear() noexcept {
+        while (size_ > 0) {
+            pop_head();
+        }
+    }
+
+    void push_head(const T& value) {
+        if (empty()) {
+            init_first_node(value);
+            return;
+        }
+        head_ = new Node<T>{value, head_};
+        tail_->next = head_;
+        ++size_;
+    }
+
+    void push_tail(const T& value) {
+        if (empty()) {
+            init_first_node(value);
+            return;
+        }
+        tail_->next = new Node<T>{value, head_};
+        tail_ = tail_->next;
+        ++size_;
+    }
+
+    void push_head(const LinkedList& other) {
+        if (other.empty()) {
+            return;
+        }
+        LinkedList temp(other);
+        if (empty()) {
+            head_ = temp.head_;
+            tail_ = temp.tail_;
+        } else {
+            temp.tail_->next = head_;
+            head_ = temp.head_;
+            tail_->next = head_;
+        }
+        size_ += temp.size_;
+        temp.head_ = nullptr;
+        temp.tail_ = nullptr;
+        temp.size_ = 0;
+    }
+
+    void push_tail(const LinkedList& other) {
+        const std::size_t count = other.size_;
+        const Node<T>* current = other.head_;
+        for (std::size_t i = 0; i < count; ++i) {
+            push_tail(current->value);
+            current = current->next;
+        }
+    }
+
+    void pop_head() {
+        if (empty()) {
+            throw std::out_of_range("Cannot pop_head from an empty list");
+        }
+        Node<T>* old_head = head_;
+        if (size_ == 1) {
+            head_ = nullptr;
+            tail_ = nullptr;
+        } else {
+            head_ = head_->next;
+            tail_->next = head_;
+        }
+        delete old_head;
+        --size_;
+    }
+
+    void pop_tail() {
+        if (empty()) {
+            throw std::out_of_range("Cannot pop_tail from an empty list");
+        }
+        if (size_ == 1) {
+            pop_head();
+            return;
+        }
+        Node<T>* current = head_;
+        while (current->next != tail_) {
+            current = current->next;
+        }
+        current->next = head_;
+        delete tail_;
+        tail_ = current;
+        --size_;
+    }
+
+    std::size_t delete_node(const T& target) {
+        if (empty()) {
+            return 0;
+        }
+        std::size_t removed_count = 0;
+        const std::size_t initial_size = size_;
+        Node<T>* prev = tail_;
+        Node<T>* current = head_;
+
+        for (std::size_t i = 0; i < initial_size; ++i) {
+            if (current->value == target) {
+                if (size_ == 1) {
+                    pop_head();
+                    ++removed_count;
+                    break;
+                }
+                Node<T>* to_delete = current;
+                prev->next = current->next;
+                if (current == head_) {
+                    head_ = current->next;
+                }
+                if (current == tail_) {
+                    tail_ = prev;
+                }
+                current = current->next;
+                delete to_delete;
+                --size_;
+                ++removed_count;
+            } else {
+                prev = current;
+                current = current->next;
+            }
+        }
+        return removed_count;
+    }
+
+    T& operator[](long long index) {
+        if (empty()) {
+            throw std::out_of_range("Index access on an empty list");
+        }
+
+        const long long n = static_cast<long long>(size_);
+        long long normalized = index % n;
+        if (normalized < 0) {
+            normalized += n;
+        }
+
+        Node<T>* current = head_;
+        for (long long i = 0; i < normalized; ++i) {
+            current = current->next;
+        }
+
+        return current->value;
+    }
+
+    const T& operator[](long long index) const {
+        if (empty()) {
+            throw std::out_of_range("Index access on an empty list");
+        }
+        const long long n = static_cast<long long>(size_);
+        long long normalized = index % n;
+        if (normalized < 0) {
+            normalized += n;
+        }
+        const Node<T>* current = head_;
+        for (long long i = 0; i < normalized; ++i) {
+            current = current->next;
+        }
+        return current->value;
+    }
+
+    friend std::ostream& operator<<(std::ostream& os, const LinkedList<T>& list) {
+        os << "[";
+        if (!list.empty()) {
+            const Node<T>* current = list.head_;
+            for (std::size_t i = 0; i < list.size_; ++i) {
+                if (i > 0) {
+                    os << " -> ";
+                }
+                os << current->value;
+                current = current->next;
+            }
+        }
+        os << "]";
+        return os;
+    }
+
+private:
+    Node<T>* head_;
+    Node<T>* tail_;
+    std::size_t size_;
+
+    void init_first_node(const T& value) {
+        head_ = tail_ = new Node<T>(value);
+        head_->next = head_;
+        size_ = 1;
+    }
+
+};
+
+
+===== FILE: lab2/Node.cppm =====
+export module Node;
+import std;
+
+export template<typename T>
+struct Node {
+    T value;
+    Node* next;
+
+    Node(const T& val, Node* nxt = nullptr)
+        : value(val), next(nxt) {}
+};
+
+
+===== FILE: lab2/README.md =====
+# Лабораторная работа №2. Списки
+
+## Оценка лабораторных работ
+
+Лабораторные работы оцениваются по бинарной шкале: **зачёт / не зачёт**.
+Для допуска к зачёту необходимо выполнить все лабораторные работы. Список минимальных требований к работе представлен ниже.
+
+---
+
+## Минимальные требования
+
+1. Код должен компилироваться без предупреждений при максимальном уровне предупреждений:
+   - Для компилятора **GCC**: флаги `-Wall -Wconversion -Wextra -Wpedantic`.
+   - Для компилятора **MSVC** (Visual Studio): флаг `/W4`.
+   - Для других компиляторов настройки компиляции необходимо согласовать с преподавателем.
+2. Нельзя использовать глобальные переменные (константы допустимы).
+3. В коде должен использоваться только полноценный английский язык (транслит запрещён). Русский язык разрешено использовать **только в комментариях**.
+4. Запрещается комментировать каждую строчку кода. Допустим один краткий комментарий на блок кода. Разрешается комментировать одиночную строчку кода, только если она действительно делает что-то неожиданное и хитрое *(но помните: хитрый код — плохой код!)*.
+5. Весь код должен удовлетворять единому стилю программирования. Стиль можно выбирать по своему вкусу (см., например, *Google C++ Style Guide*, *GNU C Style* и другие).
+   - *Запрещено*, например, называть одну функцию в стиле `CamelCase`, а другую — в стиле `snake_case`.
+   - Исключение допустимо только для названия функции `main`.
+   - Данные требования предъявляются к любым именуемым сущностям: функциям, методам, классам, локальным переменным, параметрам, названиям файлов и т.д.
+6. Обучающийся предоставляет ссылку на **git-репозиторий** (может быть локальным).
+   - Репозиторий не может содержать одинокий коммит с целой лабой, а должен показывать историю работы в виде серии коммитов с содержательными заголовками.
+   - Должен быть корректно настроен файл `.gitignore` (в репозитории находятся только файлы с исходным кодом и файлы проекта, никаких промежуточных и итоговых результатов компиляции).
+
+---
+
+## Структура лабораторной работы
+
+Лабораторная работа состоит из 2 частей:
+
+1. Написания класса согласно варианту.
+2. Решения одной из практических задач с помощью написанного класса.
+
+Решается задача **базового** или **повышенного** уровня на ваш выбор. Варианты и задачи распределяются согласно таблице в конце документа.
+
+### Общие требования к реализации
+
+1. В данной работе **запрещено** использовать любые контейнеры STL.
+2. Класс должен быть копируемым и непосредственно управлять выделяемым ресурсом.
+3. В случае некорректности аргументов должны выбрасываться исключения через `<stdexcept>`. К некорректным ситуациям относятся, например, обращение по несуществующему индексу, вызов операции сложения для двух списков разного размера и тому подобное.
+4. Весь ввод-вывод должен осуществляться исключительно через `std::cin` и `std::cout`, без использования (явного или неявного) си-шных потоков `stdin` и `stdout`.
+5. Решение практических задач должно быть расположено **вне класса**.
+
+---
+
+## Общая часть
+
+Реализовать шаблонный класс связного списка `LinkedList` согласно своему варианту задания.  
+Реализовать вспомогательную структуру для представления элементов списка: `Node`.
+
+### Обязательные методы класса
+
+- Конструктор по умолчанию.
+- Конструктор копирования.
+- Конструктор, заполняющий список случайными значениями согласно заданию.  
+  *(Примечание: при генерации случайных массивов настраивать зерно/seed).*
+- Деструктор.
+- Операция присваивания (`operator=`).
+- Добавление элемента в конец списка — `push_tail`.
+- Добавление другого списка `LinkedList` в конец списка — `push_tail` (перегруженный метод).
+- Добавление элемента в начало списка — `push_head`.
+- Добавление списка `LinkedList` в начало списка — `push_head` (перегруженный метод).
+- Удаление элемента из начала списка — `pop_head` *(в тексте pop_heads)*.
+- Удаление элемента из конца списка — `pop_tail` *(в тексте pop_tails)*.
+- Удаление всех элементов `Node` с информационным полем, равным переданному — `delete_node`.
+- Операция доступа по индексу (в двух вариантах: для чтения и для записи).  
+  *(В случае варианта с циклическим списком брать элемент по модулю, т.е. для любого индекса есть соответствующий элемент списка).*
+- Операция вывода списка на печать (перегруженный `operator<<`).
+
+### Типы списков (выбираются по варианту)
+
+1. Односвязный линейный связный список.
+2. Двусвязный линейный связный список.
+3. Односвязный циклический связный список.
+4. Двусвязный циклический связный список.
+
+---
+
+## Практические задания
+
+Выполнить **одно** из следующих заданий согласно варианту.
+
+### 🟢 Обычный уровень
+
+1. Проверить, есть ли в списке циклы. Реализовать вывод таким образом, что даже если список зацикленный, он выводится корректным образом.
+2. Развернуть список в противоположную сторону.
+3. Удалить *i*-тый с конца элемент списка.
+4. Реализовать функцию `print_reverse()` вывода списка на печать в обратном порядке.
+5. Найти простые числа в диапазоне `[1; N]` для упорядоченного списка с помощью решета Эратосфена. Реализовать вывод списка таким образом, что выводятся только простые числа.
+6. Найти счастливые числа в диапазоне `[1; N]` для упорядоченного списка. Реализовать вывод списка таким образом, что выводятся только несчастливые числа. *(Определение счастливых чисел приведено по ссылке в оригинальном файле)*.
+7. Реализовать музыкальный плейлист, работающий в двух режимах: обычный и случайное воспроизведение. Текущий трек должен выводиться в консоль. Управление должно производиться с помощью клавиатуры.
+8. Создать два списка упорядоченных чисел. Объединить два этих списка так, чтобы сохранился отсортированный вид (итоговый список не должен содержать дубликатов).
+9. Реализовать адресную книгу дома в виде массива, содержащего списки в качестве элементов. Каждый элемент массива представляет собой квартиру, а элементы списка — жители квартиры. Случайным образом выбирая индексы, заполнить адресную книгу *n* элементами. Реализовать вывод адресной книги дома на печать.
+
+### 🔴 Повышенный уровень
+
+1. Реализовать представление многочлена в виде списка. Храниться должны только ненулевые коэффициенты. При сложении противоположных по знаку чисел не должен появляться нулевой параметр. Найти значение многочлена при заданном значении *x*.  
+   *(Пример: при сложении `8x^3 + 5x + 5` и `9x^3 - 5x - 2` должен получаться результат `17x^3 + 3`)*.
+2. Сложить и умножить два числа, представленных в виде списков. Числа не содержат ведущих нулей, кроме самого числа `0`. Проверить ответ на числах, превышающих максимальное значение `int`. Реализовать оператор вывода на печать так, чтобы он демонстрировал корректность выполненных операций.
+3. Решить задачу о Ханойской башне, используя три (или два) списка. Реализовать вывод списка в виде башен.
+4. Реализовать представление поданного на вход пути к несуществующему файлу в виде списка *(Корневой каталог → Папка 1 → … → Папка N → Имя файла)*. Изменить список так, чтобы он указывал на существующий в системе файл (например, текстовый). Восстановить путь к файлу из списка, проверить правильность путем открытия файла. Реализовать вывод списка на печать в виде пути к файлу.
+5. Реализовать функцию, принимающую на вход список и вычисляющую для него следующее состояние элементарного клеточного автомата *[1, 2, посмотреть примеры]*, работающего по правилу кода Вольфрама. Реализовать оператор вывода на печать в виде текущего состояния клеточного автомата. *(При желании можно реализовать функцию сохранения результата в формате `.pbm`, `.pgm` или `.ppm` [3])*.
+
+---
+
+## Распределение вариантов
+
+> ⚠️ **ВАЖНО:** ВАРИАНТ СООТВЕТСТВУЕТ ВАШЕМУ НОМЕРУ В ВЕДОМОСТИ ПРЕПОДАВАТЕЛЯ В ГУГЛ-ТАБЛИЦЕ (НЕ В ВАШЕЙ ЛОКАЛЬНОЙ).
+
+В столбце «№ задачи» указаны номера через точку с запятой в формате: **(Обычный уровень ; Повышенный уровень)**.
+
+Вариант 19
+Общая часть 3 Односвязный циклический связный список.
+Задание (6 ; 1) Найти счастливые числа в диапазоне `[1; N]` для упорядоченного списка. Реализовать вывод списка таким образом, что выводятся только несчастливые числа. *
+
+
+===== FILE: lab2/main.cpp =====
+import LinkedList;
+import std;
+
+int sum_of_digit_squares(int number) {
+    int sum = 0;
+    while (number > 0) {
+        const int digit = number % 10;
+        sum += digit * digit;
+        number /= 10;
+    }
+    return sum;
+}
+
+bool is_happy_number(int number) {
+    if (number <= 0) {
+        return false;
+    }
+    int slow = number;
+    int fast = number;
+    do {
+        slow = sum_of_digit_squares(slow);
+        fast = sum_of_digit_squares(sum_of_digit_squares(fast));
+    } while (slow != fast);
+
+    return slow == 1;
+}
+
+LinkedList<int> build_range_list(int limit) {
+    if (limit < 1) {
+        throw std::invalid_argument("N must be greater than or equal to 1");
+    }
+    LinkedList<int> list;
+    for (int value = 1; value <= limit; ++value) {
+        list.push_tail(value);
+    }
+    return list;
+}
+
+LinkedList<int> filter_unhappy_numbers(const LinkedList<int>& source) {
+    LinkedList<int> unhappy_list;
+    for (std::size_t i = 0; i < source.size(); ++i) {
+        const int value = source[static_cast<long long>(i)];
+        if (!is_happy_number(value)) {
+            unhappy_list.push_tail(value);
+        }
+    }
+    return unhappy_list;
+}
+
+LinkedList<int> extract_happy_numbers(const LinkedList<int>& source) {
+    LinkedList<int> happy_list;
+    for (std::size_t i = 0; i < source.size(); ++i) {
+        const int value = source[static_cast<long long>(i)];
+        if (is_happy_number(value)) {
+            happy_list.push_tail(value);
+        }
+    }
+    return happy_list;
+}
+
+int main() {
+    try {
+        std::cout << "Enter N (N >= 1): ";
+        int n = 0;
+        if (!(std::cin >> n)) {
+            throw std::invalid_argument("Invalid integer input");
+        }
+
+        const LinkedList<int> ordered_numbers = build_range_list(n);
+        const LinkedList<int> happy_numbers = extract_happy_numbers(ordered_numbers);
+        const LinkedList<int> unhappy_numbers = filter_unhappy_numbers(ordered_numbers);
+
+        std::cout << "Ordered list [1; " << n << "]: " << ordered_numbers << '\n';
+        std::cout << "Happy numbers: " << happy_numbers << '\n';
+        std::cout << "Unhappy numbers: " << unhappy_numbers << '\n';
+    } catch (const std::exception& ex) {
+        std::cout << "Error: " << ex.what() << '\n';
+        return 1;
+    }
+
+    return 0;
+}
+
+===== FILE: lab3/CMakeLists.txt =====
+
+project(lab3)
+add_executable(lab3)
+target_compile_features(lab3 PUBLIC cxx_std_23)
+
+target_sources(lab3
+	PRIVATE
+		main.cpp
+	PUBLIC
+	FILE_SET "modules" TYPE CXX_MODULES FILES
+	LinkedList.cppm
+	Node.cppm
+)
+
+===== FILE: lab3/LinkedList.cppm =====
+export module LinkedList;
+import Node;
+import std;
+
+export template <typename T>
+class LinkedList {
+public:
+    LinkedList() noexcept : head_(nullptr), tail_(nullptr), size_(0) {}
+
+    LinkedList(std::size_t count, const T& min_value, const T& max_value, unsigned int seed)
+        : head_(nullptr), tail_(nullptr), size_(0) {
+        if (min_value > max_value) {
+            throw std::invalid_argument("min_value must not exceed max_value");
+        }
+        std::mt19937 generator(seed);
+        for (std::size_t i = 0; i < count; ++i) {
+            if constexpr (std::integral<T> && !std::same_as<T, bool>) {
+                std::uniform_int_distribution<long long> dist(
+                    static_cast<long long>(min_value),
+                    static_cast<long long>(max_value)
+                );
+                push_tail(static_cast<T>(dist(generator)));
+            } else if constexpr (std::floating_point<T>) {
+                std::uniform_real_distribution<double> dist(
+                    static_cast<double>(min_value),
+                    static_cast<double>(max_value)
+                );
+                push_tail(static_cast<T>(dist(generator)));
+            } else {
+                push_tail(min_value);
+            }
+        }
+    }
+
+    LinkedList(const LinkedList& other) : head_(nullptr), tail_(nullptr), size_(0) {
+        copy_from(other);
+    }
+
+    LinkedList& operator=(const LinkedList& other) {
+        if (this != &other) {
+            clear();
+            copy_from(other);
+        }
+        return *this;
+    }
+
+    ~LinkedList() {
+        clear();
+    }
+
+    std::size_t size() const noexcept {
+        return size_;
+    }
+
+    bool empty() const noexcept {
+        return size_ == 0;
+    }
+
+    void clear() noexcept {
+        while (size_ > 0) {
+            pop_head();
+        }
+    }
+
+    void push_head(const T& value) {
+        auto* node = new Node<T>{value, nullptr};
+        if (empty()) {
+            node->next = node;
+            head_ = node;
+            tail_ = node;
+        } else {
+            node->next = head_;
+            head_ = node;
+            tail_->next = head_;
+        }
+        ++size_;
+    }
+
+    void push_tail(const T& value) {
+        auto* node = new Node<T>{value, nullptr};
+        if (empty()) {
+            node->next = node;
+            head_ = node;
+            tail_ = node;
+        } else {
+            node->next = head_;
+            tail_->next = node;
+            tail_ = node;
+        }
+        ++size_;
+    }
+
+    void push_head(const LinkedList& other) {
+        if (other.empty()) {
+            return;
+        }
+        if (this == &other) {
+            LinkedList copy(other);
+            push_head(copy);
+            return;
+        }
+        const Node<T>* current = other.head_;
+        for (std::size_t i = 0; i < other.size_; ++i) {
+            push_tail_before_insert(current->value);
+            current = current->next;
+        }
+        // Переносим скопированные элементы в начало в исходном порядке
+        LinkedList temp;
+        current = other.head_;
+        for (std::size_t i = 0; i < other.size_; ++i) {
+            temp.push_tail(current->value);
+            current = current->next;
+        }
+        for (std::size_t i = temp.size_; i > 0; --i) {
+            push_head(temp[static_cast<long long>(i - 1)]);
+        }
+    }
+
+    void push_tail(const LinkedList& other) {
+        if (other.empty()) {
+            return;
+        }
+        if (this == &other) {
+            LinkedList copy(other);
+            push_tail(copy);
+            return;
+        }
+        const Node<T>* current = other.head_;
+        for (std::size_t i = 0; i < other.size_; ++i) {
+            push_tail(current->value);
+            current = current->next;
+        }
+    }
+
+    void pop_head() {
+        if (empty()) {
+            throw std::out_of_range("Cannot pop_head from an empty list");
+        }
+        Node<T>* old_head = head_;
+        if (size_ == 1) {
+            head_ = nullptr;
+            tail_ = nullptr;
+        } else {
+            head_ = head_->next;
+            tail_->next = head_;
+        }
+        delete old_head;
+        --size_;
+    }
+
+    void pop_tail() {
+        if (empty()) {
+            throw std::out_of_range("Cannot pop_tail from an empty list");
+        }
+        if (size_ == 1) {
+            delete tail_;
+            head_ = nullptr;
+            tail_ = nullptr;
+            --size_;
+            return;
+        }
+        Node<T>* current = head_;
+        while (current->next != tail_) {
+            current = current->next;
+        }
+        current->next = head_;
+        delete tail_;
+        tail_ = current;
+        --size_;
+    }
+
+    std::size_t delete_node(const T& target) {
+        if (empty()) {
+            return 0;
+        }
+        std::size_t removed_count = 0;
+        std::size_t initial_size = size_;
+        Node<T>* prev = tail_;
+        Node<T>* current = head_;
+
+        for (std::size_t i = 0; i < initial_size; ++i) {
+            if (current->value == target) {
+                Node<T>* to_delete = current;
+                if (size_ == 1) {
+                    delete to_delete;
+                    head_ = nullptr;
+                    tail_ = nullptr;
+                    --size_;
+                    ++removed_count;
+                    break;
+                }
+                prev->next = current->next;
+                if (current == head_) {
+                    head_ = current->next;
+                }
+                if (current == tail_) {
+                    tail_ = prev;
+                }
+                current = current->next;
+                delete to_delete;
+                --size_;
+                ++removed_count;
+            } else {
+                prev = current;
+                current = current->next;
+            }
+        }
+        return removed_count;
+    }
+
+    T& operator[](long long index) {
+        return const_cast<T&>(std::as_const(*this)[index]);
+    }
+
+    const T& operator[](long long index) const {
+        if (empty()) {
+            throw std::out_of_range("Index access on an empty list");
+        }
+        const long long n = static_cast<long long>(size_);
+        long long normalized = index % n;
+        if (normalized < 0) {
+            normalized += n;
+        }
+        const Node<T>* current = head_;
+        for (long long i = 0; i < normalized; ++i) {
+            current = current->next;
+        }
+        return current->value;
+    }
+
+    friend std::ostream& operator<<(std::ostream& os, const LinkedList<T>& list) {
+        os << "[";
+        if (!list.empty()) {
+            const Node<T>* current = list.head_;
+            for (std::size_t i = 0; i < list.size_; ++i) {
+                if (i > 0) {
+                    os << " -> ";
+                }
+                os << current->value;
+                current = current->next;
+            }
+        }
+        os << "]";
+        return os;
+    }
+
+    void bubble_sort_values(std::size_t& comparisons, std::size_t& copies) {
+    if (size_ < 2 || head_ == nullptr) {
+        return;
+    }
+    for (std::size_t i = 0; i + 1 < size_; ++i) {
+        bool swapped = false;
+        Node<T>* current = head_;
+        for (std::size_t j = 0; j + 1 < size_ - i; ++j) {
+            ++comparisons;
+            if (current->value > current->next->value) {
+                const T temp = current->value;
+                current->value = current->next->value;
+                current->next->value = temp;
+                copies += 3;
+                swapped = true;
+            }
+            current = current->next;
+        }
+        if (!swapped) {
+            break;
+        }
+    }
+}
+private:
+    Node<T>* head_;
+    Node<T>* tail_;
+    std::size_t size_;
+
+    void copy_from(const LinkedList& other) {
+        if (other.empty()) {
+            return;
+        }
+        const Node<T>* current = other.head_;
+        for (std::size_t i = 0; i < other.size_; ++i) {
+            push_tail(current->value);
+            current = current->next;
+        }
+    }
+};
+
+===== FILE: lab3/Node.cppm =====
+export module Node;
+import std;
+
+export template<typename T>
+struct Node{
+    T value;
+    Node* next;
+};
+
+===== FILE: lab3/graph_drawer.py =====
+from pathlib import Path
+import csv
+import matplotlib.pyplot as plt
+
+
+def load_csv(csv_path: Path):
+    data = {}
+    with csv_path.open("r", encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            alg = row["algorithm"]
+            case = row["case"]
+            n = int(row["n"])
+            cmp_val = float(row["avg_comparisons"])
+            cpy_val = float(row["avg_copies"])
+            data.setdefault((case, alg), []).append((n, cmp_val, cpy_val))
+
+    for key in data:
+        data[key].sort(key=lambda item: item[0])
+    return data
+
+
+def plot_metric(data, metric_idx: int, metric_name: str, out_dir: Path):
+    cases = ["random", "sorted", "reversed"]
+    algorithms = ["bubble", "shaker", "quick"]
+    labels = {
+        "bubble": "Bubble Sort (LinkedList)",
+        "shaker": "Cocktail Shaker Sort",
+        "quick": "Quick Sort (Hoare)",
+    }
+
+    for case in cases:
+        fig, ax = plt.subplots(figsize=(9, 5.5))
+        for alg in algorithms:
+            points = data.get((case, alg), [])
+            if not points:
+                continue
+            xs = [p[0] for p in points]
+            ys = [p[metric_idx] for p in points]
+            ax.plot(xs, ys, marker="o", linewidth=2, label=labels[alg])
+
+        ax.set_title(f"{metric_name} vs Array Size (case: {case})")
+        ax.set_xlabel("Array size (n)")
+        ax.set_ylabel(metric_name)
+        ax.grid(True, linestyle="--", alpha=0.5)
+        ax.legend()
+        fig.tight_layout()
+
+        filename = f"{metric_name.lower().replace(' ', '_')}_{case}.png"
+        fig.savefig(out_dir / filename, dpi=200)
+        plt.close(fig)
+
+
+def main():
+    csv_path = Path("results.csv")
+    out_dir = Path("plots")
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    data = load_csv(csv_path)
+    plot_metric(data, 1, "Comparisons", out_dir)
+    plot_metric(data, 2, "Copies", out_dir)
+    print(f"Saved plots to {out_dir.resolve()}")
+
+
+if __name__ == "__main__":
+    main()
+
+===== FILE: lab3/main.cpp =====
+import LinkedList;
+import std;
+
+struct stats {
+    std::size_t comparison_count = 0;
+    std::size_t copy_count = 0;
+};
+
+namespace {
+
+void swap_ints(int& lhs, int& rhs, std::size_t& copies) {
+    const int temp = lhs;
+    lhs = rhs;
+    rhs = temp;
+    copies += 3;
+}
+
+stats bubble_sort(std::vector<int>& data) {
+    stats result;
+    LinkedList<int> list;
+    for (std::size_t i = 0; i < data.size(); ++i) {
+        list.push_tail(data[i]);
+        ++result.copy_count;
+    }
+
+    list.bubble_sort_values(result.comparison_count, result.copy_count);
+
+    for (std::size_t i = 0; i < data.size(); ++i) {
+        data[i] = list[static_cast<long long>(i)];
+        ++result.copy_count;
+    }
+    return result;
+}
+
+stats cocktail_shaker_sort(std::vector<int>& data) {
+    stats result;
+    if (data.size() < 2) {
+        return result;
+    }
+
+    std::size_t left = 0;
+    std::size_t right = data.size() - 1;
+    bool swapped = true;
+
+    while (left < right && swapped) {
+        swapped = false;
+        for (std::size_t i = left; i < right; ++i) {
+            ++result.comparison_count;
+            if (data[i] > data[i + 1]) {
+                swap_ints(data[i], data[i + 1], result.copy_count);
+                swapped = true;
+            }
+        }
+        --right;
+
+        if (!swapped) {
+            break;
+        }
+
+        swapped = false;
+        for (std::size_t i = right; i > left; --i) {
+            ++result.comparison_count;
+            if (data[i - 1] > data[i]) {
+                swap_ints(data[i - 1], data[i], result.copy_count);
+                swapped = true;
+            }
+        }
+        ++left;
+    }
+
+    return result;
+}
+
+std::size_t partition_hoare(std::vector<int>& data, std::size_t low, std::size_t high, stats& result) {
+    const std::size_t mid = low + (high - low) / 2;
+    const int pivot = data[mid];
+    ++result.copy_count;
+
+    std::size_t i = low;
+    std::size_t j = high;
+
+    while (true) {
+        while (true) {
+            ++result.comparison_count;
+            if (data[i] < pivot) {
+                ++i;
+            } else {
+                break;
+            }
+        }
+        while (true) {
+            ++result.comparison_count;
+            if (data[j] > pivot) {
+                --j;
+            } else {
+                break;
+            }
+        }
+        if (i >= j) {
+            return j;
+        }
+        swap_ints(data[i], data[j], result.copy_count);
+        ++i;
+        --j;
+    }
+}
+
+void quick_sort_impl(std::vector<int>& data, std::size_t low, std::size_t high, stats& result) {
+    if (low >= high) {
+        return;
+    }
+    const std::size_t split = partition_hoare(data, low, high, result);
+    quick_sort_impl(data, low, split, result);
+    quick_sort_impl(data, split + 1, high, result);
+}
+
+stats quick_sort(std::vector<int>& data) {
+    stats result;
+    if (data.size() < 2) {
+        return result;
+    }
+    quick_sort_impl(data, 0, data.size() - 1, result);
+    return result;
+}
+
+std::vector<int> make_sorted(std::size_t n) {
+    std::vector<int> arr(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        arr[i] = static_cast<int>(i);
+    }
+    return arr;
+}
+
+std::vector<int> make_reversed(std::size_t n) {
+    std::vector<int> arr(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        arr[i] = static_cast<int>(n - i);
+    }
+    return arr;
+}
+
+std::vector<int> make_random(std::size_t n, std::mt19937& rng) {
+    std::uniform_int_distribution<int> dist(-1000000, 1000000);
+    std::vector<int> arr(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        arr[i] = dist(rng);
+    }
+    return arr;
+}
+
+} // namespace
+
+int main() {
+    const std::vector<std::size_t> sizes = {
+        1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000, 25000, 50000
+    };
+    constexpr unsigned int seed = 20261203U;
+    constexpr std::size_t trials = 100;
+
+    std::cout << "algorithm,case,n,avg_comparisons,avg_copies\n";
+
+    const std::vector<std::string> names = {"bubble", "shaker", "quick"};
+    using SortFn = stats(*)(std::vector<int>&);
+    const std::vector<SortFn> sorts = {bubble_sort, cocktail_shaker_sort, quick_sort};
+
+    for (std::size_t s = 0; s < sorts.size(); ++s) {
+        for (std::size_t idx = 0; idx < sizes.size(); ++idx) {
+            const std::size_t n = sizes[idx];
+
+            std::mt19937 rng(seed + static_cast<unsigned int>(n));
+            long double sum_cmp = 0.0L;
+            long double sum_cpy = 0.0L;
+            for (std::size_t t = 0; t < trials; ++t) {
+                std::vector<int> sample = make_random(n, rng);
+                const stats st = sorts[s](sample);
+                sum_cmp += static_cast<long double>(st.comparison_count);
+                sum_cpy += static_cast<long double>(st.copy_count);
+            }
+            std::cout << names[s] << ",random," << n << ","
+                      << (sum_cmp / static_cast<long double>(trials)) << ","
+                      << (sum_cpy / static_cast<long double>(trials)) << "\n";
+
+            {
+                std::vector<int> sample = make_sorted(n);
+                const stats st = sorts[s](sample);
+                std::cout << names[s] << ",sorted," << n << ","
+                          << st.comparison_count << "," << st.copy_count << "\n";
+            }
+
+            {
+                std::vector<int> sample = make_reversed(n);
+                const stats st = sorts[s](sample);
+                std::cout << names[s] << ",reversed," << n << ","
+                          << st.comparison_count << "," << st.copy_count << "\n";
+            }
+        }
+    }
+
+    return 0;
+}
+
+===== FILE: lab3/result.csv =====
+┌──(btrfs-sys@MDF-XX)-(~/Desktop/pub_obs_vault/pub_obs_vault/S3/AaDS 1/build/lab3)
+└─$ "/home/btrfs-sys/Desktop/pub_obs_vault/pub_obs_vault/S3/AaDS 1/build/lab3/lab3"
+algorithm,case,n,avg_comparisons,avg_copies
+bubble,random,1000,498488,751631
+bubble,sorted,1000,999,2000
+bubble,reversed,1000,499500,1500500
+bubble,random,2000,1.99708e+06,2.99359e+06
+bubble,sorted,2000,1999,4000
+bubble,reversed,2000,1999000,6001000
+bubble,random,3000,4.49545e+06,6.75582e+06
+bubble,sorted,3000,2999,6000
+bubble,reversed,3000,4498500,13501500
+bubble,random,4000,7.99435e+06,1.20218e+07
+bubble,sorted,4000,3999,8000
+bubble,reversed,4000,7998000,24002000
+bubble,random,5000,1.24932e+07,1.87489e+07
+bubble,sorted,5000,4999,10000
+bubble,reversed,5000,12497500,37502500
+bubble,random,6000,1.79915e+07,2.69881e+07
+bubble,sorted,6000,5999,12000
+bubble,reversed,6000,17997000,54003000
+bubble,random,7000,2.44893e+07,3.67946e+07
+bubble,sorted,7000,6999,14000
+bubble,reversed,7000,24496500,73503500
+bubble,random,8000,3.19898e+07,4.80842e+07
+bubble,sorted,8000,7999,16000
+bubble,reversed,8000,31996000,96004000
+bubble,random,9000,4.04875e+07,6.07956e+07
+bubble,sorted,9000,8999,18000
+bubble,reversed,9000,40495500,121504500
+bubble,random,10000,4.99838e+07,7.50226e+07
+bubble,sorted,10000,9999,20000
+bubble,reversed,10000,49995000,150005000
+bubble,random,25000,3.12461e+08,4.68982e+08
+bubble,sorted,25000,24999,50000
+bubble,reversed,25000,312487500,937512500
+bubble,random,50000,1.24993e+09,1.87491e+09
+bubble,sorted,50000,49999,100000
+bubble,reversed,50000,1249975000,3750025000
+shaker,random,1000,378933,749631
+shaker,sorted,1000,999,0
+shaker,reversed,1000,499500,1498500
+shaker,random,2000,1.50864e+06,2.98959e+06
+shaker,sorted,2000,1999,0
+shaker,reversed,2000,1999000,5997000
+shaker,random,3000,3.3959e+06,6.74982e+06
+shaker,sorted,3000,2999,0
+shaker,reversed,3000,4498500,13495500
+shaker,random,4000,6.03603e+06,1.20138e+07
+shaker,sorted,4000,3999,0
+shaker,reversed,4000,7998000,23994000
+shaker,random,5000,9.41123e+06,1.87389e+07
+shaker,sorted,5000,4999,0
+shaker,reversed,5000,12497500,37492500
+shaker,random,6000,1.35369e+07,2.69761e+07
+shaker,sorted,6000,5999,0
+shaker,reversed,6000,17997000,53991000
+shaker,random,7000,1.84506e+07,3.67806e+07
+shaker,sorted,7000,6999,0
+shaker,reversed,7000,24496500,73489500
+shaker,random,8000,2.40942e+07,4.80682e+07
+shaker,sorted,8000,7999,0
+shaker,reversed,8000,31996000,95988000
+shaker,random,9000,3.04484e+07,6.07776e+07
+shaker,sorted,9000,8999,0
+shaker,reversed,9000,40495500,121486500
+shaker,random,10000,3.76174e+07,7.50026e+07
+shaker,sorted,10000,9999,0
+shaker,reversed,10000,49995000,149985000
+shaker,random,25000,2.34671e+08,4.68932e+08
+shaker,sorted,25000,24999,0
+shaker,reversed,25000,312487500,937462500
+shaker,random,50000,9.38116e+08,1.87481e+09
+shaker,sorted,50000,49999,0
+shaker,reversed,50000,1249975000,3749925000
+quick,random,1000,14517.2,7942.74
+quick,sorted,1000,10975,999
+quick,reversed,1000,10976,2499
+quick,random,2000,31790.8,17291.2
+quick,sorted,2000,23951,1999
+quick,reversed,2000,23952,4999
+quick,random,3000,50082.4,27162.1
+quick,sorted,3000,37903,2999
+quick,reversed,3000,37904,7499
+quick,random,4000,68563.3,37434.6
+quick,sorted,4000,51903,3999
+quick,reversed,4000,51904,9999
+quick,random,5000,88414.4,47830.9
+quick,sorted,5000,66807,4999
+quick,reversed,5000,66808,12499
+quick,random,6000,107951,58578.9
+quick,sorted,6000,81807,5999
+quick,reversed,6000,81808,14999
+quick,random,7000,128344,69372.7
+quick,sorted,7000,96807,6999
+quick,reversed,7000,96808,17499
+quick,random,8000,148975,80309.9
+quick,sorted,8000,111807,7999
+quick,reversed,8000,111808,19999
+quick,random,9000,168822,91527.3
+quick,sorted,9000,127615,8999
+quick,reversed,9000,127616,22499
+quick,random,10000,190963,102575
+quick,sorted,10000,143615,9999
+quick,reversed,10000,143616,24999
+quick,random,25000,521177,279777
+quick,sorted,25000,392231,24999
+quick,reversed,25000,392232,62499
+quick,random,50000,1.11474e+06,594424
+quick,sorted,50000,834463,49999
+quick,reversed,50000,834464,124999
+
+
+===== FILE: practice1/CMakeLists.txt =====
+
+project(practice1)
+add_executable(practice1)
+target_compile_features(practice1 PUBLIC cxx_std_23)
+
+target_sources(practice1
+	PRIVATE
+		"main.cpp"
+)
+
+===== FILE: practice1/main.cpp =====
+import std;
+
+bool palindrome(const char *string)
+{
+    const char *end = string;
+    while (*end)
+    {
+        end++;
+    }
+    --end;
+    while (string < end)
+    {
+        if (*string != *end)
+        {
+            return false;
+        }
+        string++;
+        end--;
+    }
+    return true;
+}
+
+bool is_repeat(const char* str){
+    const char* point = str;
+    for(;*point;point++){
+        for(const char* i = point + 1; *i != 0;i++)
+        {
+            if (*i==*point)
+            {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+int main()
+{
+    const char string[] = "shalahs";
+
+    bool res = is_repeat(string);
+    std::println("{}, {}",palindrome(string), res);
+    return 0;
+}
+
