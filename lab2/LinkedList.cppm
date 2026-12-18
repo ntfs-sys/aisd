@@ -175,7 +175,22 @@ public:
     }
 
     T& operator[](long long index) {
-        return const_cast<T&>(std::as_const(*this)[index]);
+        if (empty()) {
+            throw std::out_of_range("Index access on an empty list");
+        }
+
+        const long long n = static_cast<long long>(size_);
+        long long normalized = index % n;
+        if (normalized < 0) {
+            normalized += n;
+        }
+
+        Node<T>* current = head_;
+        for (long long i = 0; i < normalized; ++i) {
+            current = current->next;
+        }
+
+        return current->value;
     }
 
     const T& operator[](long long index) const {

@@ -1,0 +1,640 @@
+# dump_tree.sh — 2026-12-18T06:37:13+04:00
+# WARNING: в дамп попадут все текстовые файлы, включая .env и т.п.
+
+# TREE
+
+├── CMakeLists.txt
+├── graph_drawer.py
+├── LinkedList.cppm
+├── main.cpp
+├── Node.cppm
+├── plots
+├── project_dump.txt
+└── result.csv
+
+
+===== FILE: CMakeLists.txt =====
+
+project(lab3)
+add_executable(lab3)
+target_compile_features(lab3 PUBLIC cxx_std_23)
+
+target_sources(lab3
+	PRIVATE
+		main.cpp
+	PUBLIC
+	FILE_SET "modules" TYPE CXX_MODULES FILES
+	LinkedList.cppm
+	Node.cppm
+)
+
+===== FILE: LinkedList.cppm =====
+export module LinkedList;
+import Node;
+import std;
+
+export template <typename T>
+class LinkedList {
+public:
+    LinkedList() noexcept : head_(nullptr), tail_(nullptr), size_(0) {}
+
+    LinkedList(std::size_t count, const T& min_value, const T& max_value, unsigned int seed)
+        : LinkedList() {
+        if (min_value > max_value) {
+            throw std::invalid_argument("min_value must not exceed max_value");
+        }
+        std::mt19937 generator(seed);
+        for (std::size_t i = 0; i < count; ++i) {
+            if constexpr (std::integral<T> && !std::same_as<T, bool>) {
+                std::uniform_int_distribution<long long> dist(min_value, max_value);
+                push_tail(static_cast<T>(dist(generator)));
+            } else if constexpr (std::floating_point<T>) {
+                std::uniform_real_distribution<double> dist(min_value, max_value);
+                push_tail(static_cast<T>(dist(generator)));
+            } else {
+                push_tail(min_value);
+            }
+        }
+    }
+
+    LinkedList(const LinkedList& other) : LinkedList() {
+        push_tail(other);
+    }
+
+    LinkedList& operator=(const LinkedList& other) {
+        if (this != &other) {
+            clear();
+            push_tail(other);
+        }
+        return *this;
+    }
+
+    ~LinkedList() {
+        clear();
+    }
+
+    std::size_t size() const noexcept {
+        return size_;
+    }
+
+    bool empty() const noexcept {
+        return size_ == 0;
+    }
+
+    void clear() noexcept {
+        while (size_ > 0) {
+            pop_head();
+        }
+    }
+
+    void push_head(const T& value) {
+        if (empty()) {
+            init_first_node(value);
+            return;
+        }
+        head_ = new Node<T>{value, head_};
+        tail_->next = head_;
+        ++size_;
+    }
+
+    void push_tail(const T& value) {
+        if (empty()) {
+            init_first_node(value);
+            return;
+        }
+        tail_->next = new Node<T>{value, head_};
+        tail_ = tail_->next;
+        ++size_;
+    }
+
+    void push_head(const LinkedList& other) {
+        if (other.empty()) {
+            return;
+        }
+        LinkedList temp(other);
+        if (empty()) {
+            head_ = temp.head_;
+            tail_ = temp.tail_;
+        } else {
+            temp.tail_->next = head_;
+            head_ = temp.head_;
+            tail_->next = head_;
+        }
+        size_ += temp.size_;
+        temp.head_ = nullptr;
+        temp.tail_ = nullptr;
+        temp.size_ = 0;
+    }
+
+    void push_tail(const LinkedList& other) {
+        const std::size_t count = other.size_;
+        const Node<T>* current = other.head_;
+        for (std::size_t i = 0; i < count; ++i) {
+            push_tail(current->value);
+            current = current->next;
+        }
+    }
+
+    void pop_head() {
+        if (empty()) {
+            throw std::out_of_range("Cannot pop_head from an empty list");
+        }
+        Node<T>* old_head = head_;
+        if (size_ == 1) {
+            head_ = nullptr;
+            tail_ = nullptr;
+        } else {
+            head_ = head_->next;
+            tail_->next = head_;
+        }
+        delete old_head;
+        --size_;
+    }
+
+    void pop_tail() {
+        if (empty()) {
+            throw std::out_of_range("Cannot pop_tail from an empty list");
+        }
+        if (size_ == 1) {
+            pop_head();
+            return;
+        }
+        Node<T>* current = head_;
+        while (current->next != tail_) {
+            current = current->next;
+        }
+        current->next = head_;
+        delete tail_;
+        tail_ = current;
+        --size_;
+    }
+
+    std::size_t delete_node(const T& target) {
+        if (empty()) {
+            return 0;
+        }
+        std::size_t removed_count = 0;
+        const std::size_t initial_size = size_;
+        Node<T>* prev = tail_;
+        Node<T>* current = head_;
+
+        for (std::size_t i = 0; i < initial_size; ++i) {
+            if (current->value == target) {
+                if (size_ == 1) {
+                    pop_head();
+                    ++removed_count;
+                    break;
+                }
+                Node<T>* to_delete = current;
+                prev->next = current->next;
+                if (current == head_) {
+                    head_ = current->next;
+                }
+                if (current == tail_) {
+                    tail_ = prev;
+                }
+                current = current->next;
+                delete to_delete;
+                --size_;
+                ++removed_count;
+            } else {
+                prev = current;
+                current = current->next;
+            }
+        }
+        return removed_count;
+    }
+
+    T& operator[](long long index) {
+        if (empty()) {
+            throw std::out_of_range("Index access on an empty list");
+        }
+
+        const long long n = static_cast<long long>(size_);
+        long long normalized = index % n;
+        if (normalized < 0) {
+            normalized += n;
+        }
+
+        Node<T>* current = head_;
+        for (long long i = 0; i < normalized; ++i) {
+            current = current->next;
+        }
+
+        return current->value;
+    }
+
+    const T& operator[](long long index) const {
+        if (empty()) {
+            throw std::out_of_range("Index access on an empty list");
+        }
+        const long long n = static_cast<long long>(size_);
+        long long normalized = index % n;
+        if (normalized < 0) {
+            normalized += n;
+        }
+        const Node<T>* current = head_;
+        for (long long i = 0; i < normalized; ++i) {
+            current = current->next;
+        }
+        return current->value;
+    }
+
+    friend std::ostream& operator<<(std::ostream& os, const LinkedList<T>& list) {
+        os << "[";
+        if (!list.empty()) {
+            const Node<T>* current = list.head_;
+            for (std::size_t i = 0; i < list.size_; ++i) {
+                if (i > 0) {
+                    os << " -> ";
+                }
+                os << current->value;
+                current = current->next;
+            }
+        }
+        os << "]";
+        return os;
+    }
+
+private:
+    Node<T>* head_;
+    Node<T>* tail_;
+    std::size_t size_;
+
+    void init_first_node(const T& value) {
+        head_ = tail_ = new Node<T>(value);
+        head_->next = head_;
+        size_ = 1;
+    }
+
+};
+
+
+===== FILE: Node.cppm =====
+export module Node;
+import std;
+
+export template<typename T>
+struct Node{
+    T value;
+    Node* next;
+};
+
+===== FILE: graph_drawer.py =====
+from pathlib import Path
+import csv
+import matplotlib.pyplot as plt
+
+
+def load_csv(csv_path: Path):
+    data = {}
+    with csv_path.open("r", encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            alg = row["algorithm"]
+            case = row["case"]
+            n = int(row["n"])
+            cmp_val = float(row["avg_comparisons"])
+            cpy_val = float(row["avg_copies"])
+            data.setdefault((case, alg), []).append((n, cmp_val, cpy_val))
+
+    for key in data:
+        data[key].sort(key=lambda item: item[0])
+    return data
+
+
+def plot_metric(data, metric_idx: int, metric_name: str, out_dir: Path):
+    cases = ["random", "sorted", "reversed"]
+    algorithms = ["bubble", "shaker", "quick"]
+    labels = {
+        "bubble": "Bubble Sort (LinkedList)",
+        "shaker": "Cocktail Shaker Sort",
+        "quick": "Quick Sort (Hoare)",
+    }
+
+    for case in cases:
+        fig, ax = plt.subplots(figsize=(9, 5.5))
+        for alg in algorithms:
+            points = data.get((case, alg), [])
+            if not points:
+                continue
+            xs = [p[0] for p in points]
+            ys = [p[metric_idx] for p in points]
+            ax.plot(xs, ys, marker="o", linewidth=2, label=labels[alg])
+
+        ax.set_title(f"{metric_name} vs Array Size (case: {case})")
+        ax.set_xlabel("Array size (n)")
+        ax.set_ylabel(metric_name)
+        ax.grid(True, linestyle="--", alpha=0.5)
+        ax.legend()
+        fig.tight_layout()
+
+        filename = f"{metric_name.lower().replace(' ', '_')}_{case}.png"
+        fig.savefig(out_dir / filename, dpi=200)
+        plt.close(fig)
+
+
+def main():
+    csv_path = Path("results.csv")
+    out_dir = Path("plots")
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    data = load_csv(csv_path)
+    plot_metric(data, 1, "Comparisons", out_dir)
+    plot_metric(data, 2, "Copies", out_dir)
+    print(f"Saved plots to {out_dir.resolve()}")
+
+
+if __name__ == "__main__":
+    main()
+
+===== FILE: main.cpp =====
+import LinkedList;
+import std;
+
+struct Stats {
+    std::size_t comparisons = 0;
+    std::size_t copies = 0;
+};
+
+namespace {
+
+void swap_vals(int& a, int& b, std::size_t& copies) {
+    std::swap(a, b);
+    copies += 3;
+}
+
+Stats bubble_sort(std::vector<int>& data) {
+    Stats st;
+    LinkedList<int> list;
+    for (int v : data) {
+        list.push_tail(v);
+        ++st.copies;
+    }
+
+    std::size_t n = list.size();
+    for (std::size_t i = 0; i + 1 < n; ++i) {
+        for (std::size_t j = 0; j + 1 < n - i; ++j) {
+            ++st.comparisons;
+            if (list[static_cast<long long>(j)] > list[static_cast<long long>(j + 1)]) {
+                int temp = list[static_cast<long long>(j)];
+                list[static_cast<long long>(j)] = list[static_cast<long long>(j + 1)];
+                list[static_cast<long long>(j + 1)] = temp;
+                st.copies += 3;
+            }
+        }
+    }
+
+    for (std::size_t i = 0; i < data.size(); ++i) {
+        data[i] = list[static_cast<long long>(i)];
+        ++st.copies;
+    }
+    return st;
+}
+
+Stats shaker_sort(std::vector<int>& data) {
+    Stats st;
+    if (data.size() < 2) return st;
+
+    std::size_t left = 0, right = data.size() - 1;
+    while (left < right) {
+        std::size_t last_swap = left;
+        for (std::size_t i = left; i < right; ++i) {
+            ++st.comparisons;
+            if (data[i] > data[i + 1]) {
+                swap_vals(data[i], data[i + 1], st.copies);
+                last_swap = i;
+            }
+        }
+        right = last_swap;
+
+        for (std::size_t i = right; i > left; --i) {
+            ++st.comparisons;
+            if (data[i - 1] > data[i]) {
+                swap_vals(data[i - 1], data[i], st.copies);
+                last_swap = i;
+            }
+        }
+        left = last_swap;
+    }
+    return st;
+}
+
+void quick_impl(std::vector<int>& data, long long low, long long high, Stats& st) {
+    if (low >= high) return;
+
+    int pivot = data[low + (high - low) / 2];
+    ++st.copies;
+
+    long long i = low, j = high;
+    while (i <= j) {
+        while (++st.comparisons, data[i] < pivot) ++i;
+        while (++st.comparisons, data[j] > pivot) --j;
+        if (i <= j) {
+            swap_vals(data[i], data[j], st.copies);
+            ++i;
+            --j;
+        }
+    }
+
+    quick_impl(data, low, j, st);
+    quick_impl(data, i, high, st);
+}
+
+Stats quick_sort(std::vector<int>& data) {
+    Stats st;
+    if (!data.empty())
+        quick_impl(data, 0, static_cast<long long>(data.size()) - 1, st);
+    return st;
+}
+
+std::vector<int> make_sorted(std::size_t n) {
+    std::vector<int> arr(n);
+    std::iota(arr.begin(), arr.end(), 0);
+    return arr;
+}
+
+std::vector<int> make_reversed(std::size_t n) {
+    std::vector<int> arr(n);
+    for (std::size_t i = 0; i < n; ++i)
+        arr[i] = static_cast<int>(n - i);
+    return arr;
+}
+
+std::vector<int> make_random(std::size_t n, std::mt19937& rng) {
+    std::uniform_int_distribution<int> dist(-1000000, 1000000);
+    std::vector<int> arr(n);
+    for (auto& v : arr) v = dist(rng);
+    return arr;
+}
+
+} // namespace
+
+int main() {
+    const std::vector<std::size_t> sizes = {1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000, 25000, 50000};
+    constexpr unsigned seed = 20261203U;
+    constexpr std::size_t trials = 100;
+
+    std::cout << "algorithm,case,n,avg_comparisons,avg_copies\n";
+
+    struct SortInfo {
+        std::string name;
+        Stats (*func)(std::vector<int>&);
+    };
+
+    const std::vector<SortInfo> sorts = {
+        {"bubble", bubble_sort},
+        {"shaker", shaker_sort},
+        {"quick", quick_sort}
+    };
+
+    for (const auto& [name, sort_func] : sorts) {
+        for (std::size_t n : sizes) {
+            std::mt19937 rng(seed + static_cast<unsigned>(n));
+
+            // Random case (averaged)
+            long double sum_cmp = 0, sum_cpy = 0;
+            for (std::size_t t = 0; t < trials; ++t) {
+                auto sample = make_random(n, rng);
+                auto st = sort_func(sample);
+                sum_cmp += st.comparisons;
+                sum_cpy += st.copies;
+            }
+            std::cout << name << ",random," << n << ","
+                      << (sum_cmp / trials) << "," << (sum_cpy / trials) << "\n";
+
+            // Sorted case
+            {
+                auto sample = make_sorted(n);
+                auto st = sort_func(sample);
+                std::cout << name << ",sorted," << n << ","
+                          << st.comparisons << "," << st.copies << "\n";
+            }
+
+            // Reversed case
+            {
+                auto sample = make_reversed(n);
+                auto st = sort_func(sample);
+                std::cout << name << ",reversed," << n << ","
+                          << st.comparisons << "," << st.copies << "\n";
+            }
+        }
+    }
+    return 0;
+}
+
+
+===== FILE: result.csv =====
+┌──(btrfs-sys@MDF-XX)-(~/Desktop/pub_obs_vault/pub_obs_vault/S3/AaDS 1/build/lab3)
+└─$ "/home/btrfs-sys/Desktop/pub_obs_vault/pub_obs_vault/S3/AaDS 1/build/lab3/lab3"
+algorithm,case,n,avg_comparisons,avg_copies
+bubble,random,1000,498488,751631
+bubble,sorted,1000,999,2000
+bubble,reversed,1000,499500,1500500
+bubble,random,2000,1.99708e+06,2.99359e+06
+bubble,sorted,2000,1999,4000
+bubble,reversed,2000,1999000,6001000
+bubble,random,3000,4.49545e+06,6.75582e+06
+bubble,sorted,3000,2999,6000
+bubble,reversed,3000,4498500,13501500
+bubble,random,4000,7.99435e+06,1.20218e+07
+bubble,sorted,4000,3999,8000
+bubble,reversed,4000,7998000,24002000
+bubble,random,5000,1.24932e+07,1.87489e+07
+bubble,sorted,5000,4999,10000
+bubble,reversed,5000,12497500,37502500
+bubble,random,6000,1.79915e+07,2.69881e+07
+bubble,sorted,6000,5999,12000
+bubble,reversed,6000,17997000,54003000
+bubble,random,7000,2.44893e+07,3.67946e+07
+bubble,sorted,7000,6999,14000
+bubble,reversed,7000,24496500,73503500
+bubble,random,8000,3.19898e+07,4.80842e+07
+bubble,sorted,8000,7999,16000
+bubble,reversed,8000,31996000,96004000
+bubble,random,9000,4.04875e+07,6.07956e+07
+bubble,sorted,9000,8999,18000
+bubble,reversed,9000,40495500,121504500
+bubble,random,10000,4.99838e+07,7.50226e+07
+bubble,sorted,10000,9999,20000
+bubble,reversed,10000,49995000,150005000
+bubble,random,25000,3.12461e+08,4.68982e+08
+bubble,sorted,25000,24999,50000
+bubble,reversed,25000,312487500,937512500
+bubble,random,50000,1.24993e+09,1.87491e+09
+bubble,sorted,50000,49999,100000
+bubble,reversed,50000,1249975000,3750025000
+shaker,random,1000,378933,749631
+shaker,sorted,1000,999,0
+shaker,reversed,1000,499500,1498500
+shaker,random,2000,1.50864e+06,2.98959e+06
+shaker,sorted,2000,1999,0
+shaker,reversed,2000,1999000,5997000
+shaker,random,3000,3.3959e+06,6.74982e+06
+shaker,sorted,3000,2999,0
+shaker,reversed,3000,4498500,13495500
+shaker,random,4000,6.03603e+06,1.20138e+07
+shaker,sorted,4000,3999,0
+shaker,reversed,4000,7998000,23994000
+shaker,random,5000,9.41123e+06,1.87389e+07
+shaker,sorted,5000,4999,0
+shaker,reversed,5000,12497500,37492500
+shaker,random,6000,1.35369e+07,2.69761e+07
+shaker,sorted,6000,5999,0
+shaker,reversed,6000,17997000,53991000
+shaker,random,7000,1.84506e+07,3.67806e+07
+shaker,sorted,7000,6999,0
+shaker,reversed,7000,24496500,73489500
+shaker,random,8000,2.40942e+07,4.80682e+07
+shaker,sorted,8000,7999,0
+shaker,reversed,8000,31996000,95988000
+shaker,random,9000,3.04484e+07,6.07776e+07
+shaker,sorted,9000,8999,0
+shaker,reversed,9000,40495500,121486500
+shaker,random,10000,3.76174e+07,7.50026e+07
+shaker,sorted,10000,9999,0
+shaker,reversed,10000,49995000,149985000
+shaker,random,25000,2.34671e+08,4.68932e+08
+shaker,sorted,25000,24999,0
+shaker,reversed,25000,312487500,937462500
+shaker,random,50000,9.38116e+08,1.87481e+09
+shaker,sorted,50000,49999,0
+shaker,reversed,50000,1249975000,3749925000
+quick,random,1000,14517.2,7942.74
+quick,sorted,1000,10975,999
+quick,reversed,1000,10976,2499
+quick,random,2000,31790.8,17291.2
+quick,sorted,2000,23951,1999
+quick,reversed,2000,23952,4999
+quick,random,3000,50082.4,27162.1
+quick,sorted,3000,37903,2999
+quick,reversed,3000,37904,7499
+quick,random,4000,68563.3,37434.6
+quick,sorted,4000,51903,3999
+quick,reversed,4000,51904,9999
+quick,random,5000,88414.4,47830.9
+quick,sorted,5000,66807,4999
+quick,reversed,5000,66808,12499
+quick,random,6000,107951,58578.9
+quick,sorted,6000,81807,5999
+quick,reversed,6000,81808,14999
+quick,random,7000,128344,69372.7
+quick,sorted,7000,96807,6999
+quick,reversed,7000,96808,17499
+quick,random,8000,148975,80309.9
+quick,sorted,8000,111807,7999
+quick,reversed,8000,111808,19999
+quick,random,9000,168822,91527.3
+quick,sorted,9000,127615,8999
+quick,reversed,9000,127616,22499
+quick,random,10000,190963,102575
+quick,sorted,10000,143615,9999
+quick,reversed,10000,143616,24999
+quick,random,25000,521177,279777
+quick,sorted,25000,392231,24999
+quick,reversed,25000,392232,62499
+quick,random,50000,1.11474e+06,594424
+quick,sorted,50000,834463,49999
+quick,reversed,50000,834464,124999
+
+

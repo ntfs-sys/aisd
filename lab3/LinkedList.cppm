@@ -8,23 +8,17 @@ public:
     LinkedList() noexcept : head_(nullptr), tail_(nullptr), size_(0) {}
 
     LinkedList(std::size_t count, const T& min_value, const T& max_value, unsigned int seed)
-        : head_(nullptr), tail_(nullptr), size_(0) {
+        : LinkedList() {
         if (min_value > max_value) {
             throw std::invalid_argument("min_value must not exceed max_value");
         }
         std::mt19937 generator(seed);
         for (std::size_t i = 0; i < count; ++i) {
             if constexpr (std::integral<T> && !std::same_as<T, bool>) {
-                std::uniform_int_distribution<long long> dist(
-                    static_cast<long long>(min_value),
-                    static_cast<long long>(max_value)
-                );
+                std::uniform_int_distribution<long long> dist(min_value, max_value);
                 push_tail(static_cast<T>(dist(generator)));
             } else if constexpr (std::floating_point<T>) {
-                std::uniform_real_distribution<double> dist(
-                    static_cast<double>(min_value),
-                    static_cast<double>(max_value)
-                );
+                std::uniform_real_distribution<double> dist(min_value, max_value);
                 push_tail(static_cast<T>(dist(generator)));
             } else {
                 push_tail(min_value);
@@ -32,14 +26,14 @@ public:
         }
     }
 
-    LinkedList(const LinkedList& other) : head_(nullptr), tail_(nullptr), size_(0) {
-        copy_from(other);
+    LinkedList(const LinkedList& other) : LinkedList() {
+        push_tail(other);
     }
 
     LinkedList& operator=(const LinkedList& other) {
         if (this != &other) {
             clear();
-            copy_from(other);
+            push_tail(other);
         }
         return *this;
     }
@@ -63,30 +57,22 @@ public:
     }
 
     void push_head(const T& value) {
-        auto* node = new Node<T>{value, nullptr};
         if (empty()) {
-            node->next = node;
-            head_ = node;
-            tail_ = node;
-        } else {
-            node->next = head_;
-            head_ = node;
-            tail_->next = head_;
+            init_first_node(value);
+            return;
         }
+        head_ = new Node<T>{value, head_};
+        tail_->next = head_;
         ++size_;
     }
 
     void push_tail(const T& value) {
-        auto* node = new Node<T>{value, nullptr};
         if (empty()) {
-            node->next = node;
-            head_ = node;
-            tail_ = node;
-        } else {
-            node->next = head_;
-            tail_->next = node;
-            tail_ = node;
+            init_first_node(value);
+            return;
         }
+        tail_->next = new Node<T>{value, head_};
+        tail_ = tail_->next;
         ++size_;
     }
 
@@ -94,39 +80,25 @@ public:
         if (other.empty()) {
             return;
         }
-        if (this == &other) {
-            LinkedList copy(other);
-            push_head(copy);
-            return;
+        LinkedList temp(other);
+        if (empty()) {
+            head_ = temp.head_;
+            tail_ = temp.tail_;
+        } else {
+            temp.tail_->next = head_;
+            head_ = temp.head_;
+            tail_->next = head_;
         }
-        const Node<T>* current = other.head_;
-        for (std::size_t i = 0; i < other.size_; ++i) {
-            push_tail_before_insert(current->value);
-            current = current->next;
-        }
-        // Переносим скопированные элементы в начало в исходном порядке
-        LinkedList temp;
-        current = other.head_;
-        for (std::size_t i = 0; i < other.size_; ++i) {
-            temp.push_tail(current->value);
-            current = current->next;
-        }
-        for (std::size_t i = temp.size_; i > 0; --i) {
-            push_head(temp[static_cast<long long>(i - 1)]);
-        }
+        size_ += temp.size_;
+        temp.head_ = nullptr;
+        temp.tail_ = nullptr;
+        temp.size_ = 0;
     }
 
     void push_tail(const LinkedList& other) {
-        if (other.empty()) {
-            return;
-        }
-        if (this == &other) {
-            LinkedList copy(other);
-            push_tail(copy);
-            return;
-        }
+        const std::size_t count = other.size_;
         const Node<T>* current = other.head_;
-        for (std::size_t i = 0; i < other.size_; ++i) {
+        for (std::size_t i = 0; i < count; ++i) {
             push_tail(current->value);
             current = current->next;
         }
@@ -153,10 +125,7 @@ public:
             throw std::out_of_range("Cannot pop_tail from an empty list");
         }
         if (size_ == 1) {
-            delete tail_;
-            head_ = nullptr;
-            tail_ = nullptr;
-            --size_;
+            pop_head();
             return;
         }
         Node<T>* current = head_;
@@ -174,21 +143,18 @@ public:
             return 0;
         }
         std::size_t removed_count = 0;
-        std::size_t initial_size = size_;
+        const std::size_t initial_size = size_;
         Node<T>* prev = tail_;
         Node<T>* current = head_;
 
         for (std::size_t i = 0; i < initial_size; ++i) {
             if (current->value == target) {
-                Node<T>* to_delete = current;
                 if (size_ == 1) {
-                    delete to_delete;
-                    head_ = nullptr;
-                    tail_ = nullptr;
-                    --size_;
+                    pop_head();
                     ++removed_count;
                     break;
                 }
+                Node<T>* to_delete = current;
                 prev->next = current->next;
                 if (current == head_) {
                     head_ = current->next;
@@ -208,8 +174,50 @@ public:
         return removed_count;
     }
 
+    void bubble_sort_values(std::size_t& comparisons, std::size_t& copies) {
+        if (size_ < 2) return;
+
+        for (std::size_t i = 0; i + 1 < size_; ++i) {
+            Node<T>* curr = head_;
+            const std::size_t steps = size_ - 1 - i;
+            for (std::size_t j = 0; j < steps; ++j) {
+                ++comparisons;
+                if (curr->value > curr->next->value) {
+                    std::swap(curr->value, curr->next->value);
+                    copies += 3;
+                }
+                curr = curr->next;
+            }
+        }
+    }
+
+    void copy_to(std::vector<T>& out, std::size_t& copies) const {
+        out.resize(size_);
+        const Node<T>* curr = head_;
+        for (std::size_t i = 0; i < size_; ++i) {
+            out[i] = curr->value;
+            ++copies;
+            curr = curr->next;
+        }
+    }
+
     T& operator[](long long index) {
-        return const_cast<T&>(std::as_const(*this)[index]);
+        if (empty()) {
+            throw std::out_of_range("Index access on an empty list");
+        }
+
+        const long long n = static_cast<long long>(size_);
+        long long normalized = index % n;
+        if (normalized < 0) {
+            normalized += n;
+        }
+
+        Node<T>* current = head_;
+        for (long long i = 0; i < normalized; ++i) {
+            current = current->next;
+        }
+
+        return current->value;
     }
 
     const T& operator[](long long index) const {
@@ -244,42 +252,14 @@ public:
         return os;
     }
 
-    void bubble_sort_values(std::size_t& comparisons, std::size_t& copies) {
-    if (size_ < 2 || head_ == nullptr) {
-        return;
-    }
-    for (std::size_t i = 0; i + 1 < size_; ++i) {
-        bool swapped = false;
-        Node<T>* current = head_;
-        for (std::size_t j = 0; j + 1 < size_ - i; ++j) {
-            ++comparisons;
-            if (current->value > current->next->value) {
-                const T temp = current->value;
-                current->value = current->next->value;
-                current->next->value = temp;
-                copies += 3;
-                swapped = true;
-            }
-            current = current->next;
-        }
-        if (!swapped) {
-            break;
-        }
-    }
-}
 private:
     Node<T>* head_;
     Node<T>* tail_;
     std::size_t size_;
 
-    void copy_from(const LinkedList& other) {
-        if (other.empty()) {
-            return;
-        }
-        const Node<T>* current = other.head_;
-        for (std::size_t i = 0; i < other.size_; ++i) {
-            push_tail(current->value);
-            current = current->next;
-        }
+    void init_first_node(const T& value) {
+        head_ = tail_ = new Node<T>(value);
+        head_->next = head_;
+        size_ = 1;
     }
 };
